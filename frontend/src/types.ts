@@ -17,37 +17,22 @@ export type VisualizationMode =
   | 'guided_step_focus'
   | 'full_solution_trace';
 
-export type ArrayElementState = 'active' | 'mid' | 'found' | 'discarded';
-
-export interface BinarySearchVizState {
-  iteration: number;
-  low: number | null;
-  high: number | null;
-  mid: number | null;
-  mid_value: number | null;
-  target: number;
-  comparison: string;
-  decision: string;
-  next_low: number | null;
-  next_high: number | null;
-  found: boolean;
-  inspected_count: number;
-  element_states: ArrayElementState[];
-}
+export type SupportedLanguage = 'python' | 'javascript' | 'cpp' | 'java';
 
 export interface VisualizationStep {
   step_index: number;
   title: string;
   narration: string;
-  state: BinarySearchVizState;
+  state: Record<string, any>;
 }
 
 export interface VisualizationSpec {
   viz_type: string;
   mode: VisualizationMode;
   title: string;
-  array: number[];
-  target: number;
+  array: any[];
+  target: any;
+  metadata?: Record<string, any>;
   steps: VisualizationStep[];
   active_step_index: number;
   is_spoiler_free: boolean;
@@ -75,13 +60,18 @@ export interface TurnRecord {
 export interface PublicProblem {
   module_id: string;
   title: string;
+  category?: string;
+  difficulty?: string;
+  viz_type?: string;
   learning_objective: string;
   prompt: string;
   requirements: string[];
-  array: number[];
-  target: number;
+  input_data?: Record<string, any>;
+  array: any[];
+  target: any;
   core_rules: string[];
   important_points: string[];
+  starter_code?: Record<string, string>;
 }
 
 export interface InteractionResponse {
@@ -111,21 +101,28 @@ export interface InteractionResponse {
   fallback_notice: string | null;
 }
 
-export interface SandboxTestCaseResult {
-  array: number[];
-  target: number;
-  expected: number;
-  actual: number | null;
-  passed: boolean;
-  error: string | null;
+export interface CatalogModule {
+  module_id: string;
+  title: string;
+  category: string;
+  difficulty: string;
+  viz_type: string;
 }
 
-export interface SandboxEvaluationResult {
+export interface ModulesCatalogResponse {
+  default_module: string;
+  modules: CatalogModule[];
+}
+
+export interface SandboxRunResult {
+  language: SupportedLanguage;
   accepted: boolean;
-  passed_count: number;
-  total_count: number;
-  results: SandboxTestCaseResult[];
-  error: string | null;
+  blocked_reason: string | null;
+  stdout: string;
+  stderr: string;
+  exit_code: number | null;
+  execution_time_ms: number;
+  timed_out: boolean;
 }
 
 export interface HealthResponse {

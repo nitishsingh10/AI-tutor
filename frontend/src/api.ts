@@ -1,7 +1,9 @@
 import type {
   HealthResponse,
   InteractionResponse,
-  SandboxEvaluationResult,
+  ModulesCatalogResponse,
+  SandboxRunResult,
+  SupportedLanguage,
 } from './types';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '';
@@ -35,8 +37,19 @@ export function fetchHealth(): Promise<HealthResponse> {
   return requestJson<HealthResponse>('/api/health');
 }
 
-export function createSession(): Promise<InteractionResponse> {
-  return requestJson<InteractionResponse>('/api/sessions', { method: 'POST' });
+export function fetchModules(): Promise<ModulesCatalogResponse> {
+  return requestJson<ModulesCatalogResponse>('/api/modules');
+}
+
+export function createSession(options?: {
+  module_id?: string;
+  custom_question?: string;
+  custom_topic?: string;
+}): Promise<InteractionResponse> {
+  return requestJson<InteractionResponse>('/api/sessions', {
+    method: 'POST',
+    body: options ? JSON.stringify(options) : undefined,
+  });
 }
 
 export function submitInteraction(
@@ -61,12 +74,13 @@ export function resetSession(sessionId: string): Promise<InteractionResponse> {
   });
 }
 
-export function runSandboxCode(
-  sessionId: string,
+export function executeSandboxCode(
+  language: SupportedLanguage,
   code: string,
-): Promise<SandboxEvaluationResult> {
-  return requestJson<SandboxEvaluationResult>(`/api/sessions/${sessionId}/sandbox`, {
+  stdin = '',
+): Promise<SandboxRunResult> {
+  return requestJson<SandboxRunResult>('/api/sandbox/execute', {
     method: 'POST',
-    body: JSON.stringify({ code }),
+    body: JSON.stringify({ language, code, stdin }),
   });
 }

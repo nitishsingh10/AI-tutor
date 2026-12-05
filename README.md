@@ -101,6 +101,7 @@ cd frontend && npm test && npm run build
 
 ## Known Limitations
 
-- **Active Concept Scope**: Only Binary Search (`[3, 8, 12, 17, 23, 31, 38, 42, 56]`, target `31`) is active per competition rules, though the `LearningModule` contract supports additional modules.
+- **Active DSA Curriculum & Custom Question Support**: Supports Binary Search (default landing module), Two Pointers, Sliding Window, Bubble Sort, Valid Parentheses (Stack), Linked List Reversal, Tree DFS, Graph BFS, 1D Dynamic Programming, and arbitrary custom DSA questions (`POST /api/sessions`), each with dedicated interactive animations.
+- **Protected Multi-Language Code Sandbox**: Server-side isolated execution (`POST /api/sandbox/execute`) supporting Python 3, JavaScript (`node --permission`), C++ 17 (`g++`), and Java (`javac`/`java`) with static/AST risky-code blocking, stripped environment, and CPU/time/output limits.
 - **In-Memory Session Store**: Anonymous sessions are held in backend memory (`InMemorySessionStore`) for zero-PII simplicity and reset on server restart; a persistent store (e.g. Redis/SQLite) can be swapped behind the store interface.
 - **Provider Free-Tier Limits**: Hosted free-tier APIs (Mistral Studio Free Mode / Gemini Free Tier) enforce RPM/RPD/credit caps; when an upstream provider returns `402`/`429`/outage errors, the system switches transparently to its clearly-labelled emergency fallback.
