@@ -4,7 +4,8 @@ import json
 
 from fastapi.testclient import TestClient
 
-from app.providers.base import ProviderTimeoutError
+from app.providers.base import AIProvider, ProviderTimeoutError
+from app.services.tutor_service import SocraticTutorReplyPayload
 from tests.conftest import ScriptedMockProvider
 from tests.v1_helpers import auth_guest, make_v1_app
 
@@ -241,3 +242,106 @@ def test_topic_only_guard_and_three_turn_lifecycle_with_reset(tmp_path):
     )
     assert fresh_t1.status_code == 200
     assert fresh_t1.json()["data"]["pedagogical_intent"] != "redirect"
+
+
+class _AbsurdRejectingProvider(AIProvider):
+    @property
+    def provider_name(self) -> str:
+        return "mock"
+
+    @property
+    def model_name(self) -> str:
+        return "mock-strict-guard"
+
+    def is_configured(self) -> bool:
+        return True
+
+    async def generate_structured(self, *, system_prompt, user_prompt, response_model, temperature=0.2):
+        assert response_model is SocraticTutorReplyPayload
+        return SocraticTutorReplyPayload(
+            relevance="absurd",
+            is_on_topic=False,
+            reply="Haha purple teacups!",
+            pedagogical_intent="redirect",
+        )
+
+
+def test_ambiguous_absurd_and_unrelated_inputs_tell_user_to_come_back_to_topic(tmp_path):
+    app = make_v1_app(tmp_path, provider_override=_AbsurdRejectingProvider())
+    client = TestClient(app)
+    _, headers = auth_guest(client)
+
+    def _new_session():
+        return client.post(
+            "/api/v1/sessions",
+            headers=headers,
+            json={"topic_id": "binary_search", "learning_mode": "teaching"},
+        ).json()["data"]["session_id"]
+
+    # Pre-AI ambiguous, gibberish, greeting, and unrelated-DSA comparison without current topic
+    sid1 = _new_session()
+    for prompt in ("???", "asdfqwerzxcv", "hello there"):
+        res = client.post(
+            f"/api/v1/sessions/{sid1}/messages",
+            headers=headers,
+            json={"content": prompt},
+        )
+        assert res.status_code == 200
+        data = res.json()["data"]
+        assert data["pedagogical_intent"] == "redirect"
+        assert "come back to" in data["content"].lower()
+        assert "binary search" in data["content"].lower()
+
+    sid2 = _new_session()
+    for prompt in ("explain it", "Compare bubble sort vs quick sort"):
+        res = client.post(
+            f"/api/v1/sessions/{sid2}/messages",
+            headers=headers,
+            json={"content": prompt},
+        )
+        assert res.status_code == 200
+        data = res.json()["data"]
+        assert data["pedagogical_intent"] == "redirect"
+        assert "come back to" in data["content"].lower()
+
+    # Novel absurd sentence with no banned keywords: caught by AI structured relevance in BOTH REST and SSE
+    absurd_sse = "Should invisible butterflies wear boots on Tuesday?"
+    with client.stream(
+        "POST",
+        f"/api/v1/sessions/{sid2}/messages/stream",
+        headers=headers,
+        json={"content": absurd_sse},
+    ) as stream_res:
+        assert stream_res.status_code == 200
+        events = _parse_sse("".join(stream_res.iter_text()))
+    complete = events[-1][1]["tutor_message"]
+    assert complete["pedagogical_intent"] == "redirect"
+    assert "teacups" not in complete["content"].lower()
+    assert "come back to" in complete["content"].lower()
+    assert "binary search" in complete["content"].lower()
+
+    # Provider outage fallback also rejects unanchored absurd/ambiguous text instead of pretending it's on-topic
+    outage_app = make_v1_app(
+        tmp_path,
+        provider_override=ScriptedMockProvider(error_to_raise=ProviderTimeoutError("down", retryable=False)),
+        db_name="outage_absurd.db",
+    )
+    outage_client = TestClient(outage_app)
+    _, outage_headers = auth_guest(outage_client)
+    sid3 = outage_client.post(
+        "/api/v1/sessions",
+        headers=outage_headers,
+        json={"topic_id": "binary_search"},
+    ).json()["data"]["session_id"]
+
+    with outage_client.stream(
+        "POST",
+        f"/api/v1/sessions/{sid3}/messages/stream",
+        headers=outage_headers,
+        json={"content": "Why do invisible butterflies wear polka dots on Tuesday?"},
+    ) as out_stream:
+        out_events = _parse_sse("".join(out_stream.iter_text()))
+    out_msg = out_events[-1][1]["tutor_message"]
+    assert out_msg["pedagogical_intent"] == "redirect"
+    assert "come back to" in out_msg["content"].lower()
+    assert "binary search" in out_msg["content"].lower()

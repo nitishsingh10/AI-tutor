@@ -137,8 +137,8 @@ export async function streamMessage(sessionId: string, content: string, mode: Le
     signal,
   });
   if (!response.ok || !response.body) {
-    const body = await response.json().catch(() => null) as { error?: { message?: string } } | null;
-    throw new ApiError(response.status, 'STREAM_INIT_ERROR', body?.error?.message ?? `Tutor stream failed (${response.status})`);
+    const body = await response.json().catch(() => null) as { error?: { code?: string; message?: string } } | null;
+    throw new ApiError(response.status, body?.error?.code ?? 'STREAM_INIT_ERROR', body?.error?.message ?? `Tutor stream failed (${response.status})`);
   }
 
   const reader = response.body.getReader();
