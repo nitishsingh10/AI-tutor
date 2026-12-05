@@ -341,6 +341,11 @@ def create_app(
 
     @app.post("/api/sandbox/execute", response_model=SandboxRunResult, include_in_schema=False)
     async def execute_code_in_sandbox(req: ExecuteCodeRequest) -> SandboxRunResult:
+        if cfg.app_env == "production" and cfg.code_execution_mode == "disabled":
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Code execution is temporarily unavailable pending isolated runner deployment.",
+            )
         return execute_sandbox_code(req.language, req.code, req.stdin)
 
     @app.post(
@@ -352,6 +357,11 @@ def create_app(
         session_id: str,
         req: SandboxCodeRequest,
     ) -> SandboxEvaluationResult:
+        if cfg.app_env == "production" and cfg.code_execution_mode == "disabled":
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Code execution is temporarily unavailable pending isolated runner deployment.",
+            )
         try:
             session_view = await orchestrator.get_session_view(session_id)
         except SessionNotFoundError as exc:
