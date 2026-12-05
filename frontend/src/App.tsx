@@ -2,8 +2,8 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity, ArrowLeft, ArrowRight, BookOpen, Bot, Check, ChevronDown, ChevronLeft,
   ChevronRight, CircleHelp, Code2, Compass, Gauge, GraduationCap, House, Layers3, Lightbulb,
-  LoaderCircle, LockKeyhole, MessageCircle, Play, RotateCcw, Search, Send, Terminal,
-  UserRound, Waypoints,
+  LoaderCircle, LockKeyhole, MessageCircle, Play, RotateCcw, Search, Terminal,
+  Waypoints,
 } from 'lucide-react';
 import {
   completeLesson, completeSession, createSession, createSimulation, getLesson, getMessages,
@@ -12,10 +12,10 @@ import {
   runCode, startLesson, stepSimulation, streamMessage, submitProblem,
 } from './api-v1';
 import { ApiError } from './api-v1';
-import MarkdownContent from './components/MarkdownContent';
 import SimulationStage from './components/SimulationStage';
+import TutorPanel from './components/TutorPanel';
 import type {
-  ApiLanguage, CategorySummary, CodeRunResponse, LearningSession, LessonDetail, ProblemDetail,
+  ApiLanguage, CategorySummary, CodeRunResponse, LearningMode, LearningSession, LessonDetail, ProblemDetail,
   ProblemSummary, ProgressSummary, Recommendation, SimulationTrace, SubmissionResponse, TopicDetail,
   TopicSummary, TutorMessage, UserProfile,
 } from './types-v1';
@@ -81,6 +81,7 @@ function App() {
   const [customTopic, setCustomTopic] = useState('');
   const [customQuestion, setCustomQuestion] = useState('');
   const [chatInput, setChatInput] = useState('');
+  const [tutorMode, setTutorMode] = useState<LearningMode>('teaching');
   const [streamingText, setStreamingText] = useState('');
   const [selectedLanguage, setSelectedLanguage] = useState<ApiLanguage>('python');
   const [code, setCode] = useState('');
@@ -244,12 +245,16 @@ function App() {
     if (shouldSwapStarter) setCode(problem?.starter_code[next] ?? lesson?.code_blocks[next] ?? '');
   }
 
+  useEffect(() => {
+    if (session?.learning_mode) setTutorMode(session.learning_mode);
+  }, [session?.session_id, session?.learning_mode]);
+
   async function submitChat(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!session || !chatInput.trim() || busy) return;
     const content = chatInput;
     setBusy(true); setChatInput('');
-    try { await sendTutorMessage(session, content); }
+    try { await sendTutorMessage(session, content, tutorMode); }
     catch (err) { setError(errorMessage(err)); setChatInput(content); }
     finally { setBusy(false); }
   }
@@ -379,7 +384,8 @@ function App() {
           {page === 'progress' && <ProgressPage progress={progress} sessions={sessions} topics={topics} onOpenTopic={(topicId) => { const found = topics.find((item) => item.topic_id === topicId); if (found) void openTopic(found); }} />}
           {page === 'workspace' && <WorkspacePage
             session={session} topic={topic} lesson={lesson} messages={messages} simulation={simulation} problems={problems} problem={problem}
-            busy={busy} streamingText={streamingText} chatInput={chatInput} setChatInput={setChatInput} onChat={submitChat}
+            busy={busy} streamingText={streamingText} chatInput={chatInput} setChatInput={setChatInput}
+            tutorMode={tutorMode} setTutorMode={setTutorMode} onChat={submitChat}
             onStep={moveSimulation} onLessonComplete={markLessonComplete} onFinish={finishSession} onOpenTopicList={() => navigate('explore')}
             sceneUnavailable={sceneUnavailable} onSceneUnavailable={() => setSceneUnavailable(true)}
             languages={LANGUAGES} selectedLanguage={selectedLanguage} setSelectedLanguage={changeLanguage}
@@ -466,7 +472,7 @@ function ExplorePage({ topics, categories, total, query, setQuery, category, set
 function WorkspacePage(props: {
   session: LearningSession | null; topic: TopicDetail | null; lesson: LessonDetail | null; messages: TutorMessage[]; simulation: SimulationTrace | null;
   problems: ProblemSummary[]; problem: ProblemDetail | null; busy: boolean; streamingText: string; chatInput: string;
-  setChatInput: (value: string) => void; onChat: (event: React.FormEvent<HTMLFormElement>) => void;
+  setChatInput: (value: string) => void; tutorMode: LearningMode; setTutorMode: (mode: LearningMode) => void; onChat: (event: React.FormEvent<HTMLFormElement>) => void;
   onStep: (direction: 'forward' | 'backward' | 'goto', index?: number) => void; onLessonComplete: () => void; onFinish: () => void;
   onOpenTopicList: () => void; sceneUnavailable: boolean; onSceneUnavailable: () => void; languages: ApiLanguage[];
   selectedLanguage: ApiLanguage; setSelectedLanguage: (value: ApiLanguage) => void; code: string; setCode: (value: string) => void;
@@ -524,16 +530,18 @@ function WorkspacePage(props: {
             <div className="lesson-complete-row"><div><Check size={15} /><span>{isLessonComplete ? 'Progress saved for this lesson' : 'Mark the lesson complete when the core idea feels clear.'}</span></div><button className="button button-primary button-small" type="button" disabled={busy || isLessonComplete} onClick={props.onLessonComplete}>{isLessonComplete ? 'Completed' : 'Complete lesson'} <ArrowRight size={14} /></button></div>
           </section> : !topic?.capabilities.lesson && <section className="catalog-only-note panel"><div className="panel-icon"><Lightbulb size={16} /></div><div><h2>Start with a question</h2><p>This topic is available for tutor Q&amp;A. Ask for an explanation, example, or comparison to another concept.</p></div></section>}
 
-          <section className="tutor-panel panel">
-            <div className="panel-header tutor-heading"><div className="tutor-heading-main"><div className="panel-icon"><Bot size={17} /></div><div><h2>Think it through</h2><span>Ask the tutor about this step</span></div></div><StatusPill tone="live"><span className="status-dot" /> Tutor ready</StatusPill></div>
-            <div className="panel-body tutor-body"><div className="chat-feed" aria-live="polite">
-              {session.custom_question && messages.length === 0 && <article className="message learner-message"><div className="message-meta"><span className="avatar learner-avatar"><UserRound size={14} /></span><strong>You</strong><span className="message-tag">Starting question</span></div><MarkdownContent content={session.custom_question} /></article>}
-              {!messages.length && !streamingText && !session.custom_question && <article className="message tutor-message"><div className="message-meta"><span className="avatar tutor-avatar"><Bot size={14} /></span><strong>TraceLab tutor</strong><span className="message-tag">Ready</span></div><MarkdownContent content={topic?.capabilities.tutor ? 'Tell me how you are thinking about the current idea, or ask for a hint. I’ll use this lesson and trace as context.' : 'Ask a question about the concept and I’ll help you reason through it.'} /></article>}
-              {messages.map((item) => <article className={`message ${item.role === 'learner' ? 'learner-message' : 'tutor-message'}`} key={item.message_id}><div className="message-meta"><span className={`avatar ${item.role === 'learner' ? 'learner-avatar' : 'tutor-avatar'}`}>{item.role === 'learner' ? <UserRound size={14} /> : <Bot size={14} />}</span><strong>{item.role === 'learner' ? 'You' : 'TraceLab tutor'}</strong><span className="message-tag">{item.role === 'learner' ? pretty(item.mode) : pretty(item.pedagogical_intent)}</span>{item.is_fallback && <StatusPill>Fallback</StatusPill>}</div><MarkdownContent content={item.content} />{item.fallback_notice && <small className="fallback-inline">{item.fallback_notice}</small>}</article>)}
-              {streamingText && <article className="message tutor-message"><div className="message-meta"><span className="avatar tutor-avatar"><Bot size={14} /></span><strong>TraceLab tutor</strong><span className="message-tag">Responding…</span></div><MarkdownContent content={streamingText} /><span className="stream-cursor">▍</span></article>}
-            </div>
-            <form className="composer" onSubmit={props.onChat}><label htmlFor="tutor-message">Your question <span>Enter to send</span></label><textarea id="tutor-message" value={props.chatInput} onChange={(event) => props.setChatInput(event.target.value)} onKeyDown={(event) => { if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} rows={3} placeholder="Why does this comparison eliminate half the range?" disabled={busy || session.status === 'completed'} /><div className="composer-footer"><span>Grounded in your current session</span><button className="button button-primary" type="submit" disabled={busy || !props.chatInput.trim() || session.status === 'completed'}><Send size={14} /> {busy ? 'Thinking…' : 'Send to tutor'}</button></div></form></div>
-          </section>
+          <TutorPanel
+            session={session}
+            topic={topic}
+            messages={messages}
+            streamingText={streamingText}
+            chatInput={props.chatInput}
+            setChatInput={props.setChatInput}
+            selectedMode={props.tutorMode}
+            setSelectedMode={props.setTutorMode}
+            busy={busy}
+            onSubmit={props.onChat}
+          />
 
           {topic?.capabilities.practice_problems && <section className="practice-panel panel">
             <button className="practice-toggle" type="button" onClick={() => props.setPracticeOpen(!props.practiceOpen)} aria-expanded={props.practiceOpen}><div><div className="panel-icon"><Code2 size={17} /></div><div><span className="panel-kicker">APPLY THE IDEA</span><h2>Practice problem</h2><p>{problem?.title ?? `${problems.length} problem${problems.length === 1 ? '' : 's'} available for this topic`}</p></div></div>{props.practiceOpen ? <ChevronDown className="chevron-up" size={18} /> : <ChevronRight size={18} />}</button>
