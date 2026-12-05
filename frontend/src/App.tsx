@@ -8,14 +8,13 @@ import {
 import {
   completeLesson, completeSession, createSession, createSimulation, getLesson, getMessages,
   getProblem, getProgress, getRecommendations, getSession, getSimulation, getTopic, getTopicVisualization,
-  getLanguages, listCategories, listLessons, listProblems, listSessions, listTopics, loadIdentity,
-  runCode, startLesson, stepSimulation, streamMessage, submitProblem,
+  listCategories, listLessons, listProblems, listSessions, listTopics, loadIdentity,
+  startLesson, stepSimulation, streamMessage, submitProblem,
 } from './api-v1';
-import { ApiError } from './api-v1';
 import SimulationStage from './components/SimulationStage';
 import TutorPanel from './components/TutorPanel';
 import type {
-  ApiLanguage, CategorySummary, CodeRunResponse, LearningMode, LearningSession, LessonDetail, ProblemDetail,
+  ApiLanguage, CategorySummary, LearningMode, LearningSession, LessonDetail, ProblemDetail,
   ProblemSummary, ProgressSummary, Recommendation, SimulationTrace, SubmissionResponse, TopicDetail,
   TopicSummary, TutorMessage, UserProfile,
 } from './types-v1';
@@ -69,7 +68,6 @@ function App() {
   const [simulation, setSimulation] = useState<SimulationTrace | null>(null);
   const [problems, setProblems] = useState<ProblemSummary[]>([]);
   const [problem, setProblem] = useState<ProblemDetail | null>(null);
-  const [languages, setLanguages] = useState<{ execution_available: boolean; execution_mode: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -85,8 +83,6 @@ function App() {
   const [streamingText, setStreamingText] = useState('');
   const [selectedLanguage, setSelectedLanguage] = useState<ApiLanguage>('python');
   const [code, setCode] = useState('');
-  const [stdin, setStdin] = useState('');
-  const [codeResult, setCodeResult] = useState<CodeRunResponse | null>(null);
   const [submission, setSubmission] = useState<SubmissionResponse | null>(null);
   const [sceneUnavailable, setSceneUnavailable] = useState(false);
   const [practiceOpen, setPracticeOpen] = useState(false);
@@ -101,8 +97,8 @@ function App() {
         if (cancelled) return;
         setProfile(user);
         setSelectedLanguage(user.preferred_language);
-        const [categoryResult, topicResult, progressResult, recommendationResult, sessionResult, languageResult] = await Promise.allSettled([
-          listCategories(), listTopics(), getProgress(), getRecommendations(), listSessions(), getLanguages(),
+        const [categoryResult, topicResult, progressResult, recommendationResult, sessionResult] = await Promise.allSettled([
+          listCategories(), listTopics(), getProgress(), getRecommendations(), listSessions(),
         ]);
         if (cancelled) return;
         if (categoryResult.status === 'fulfilled') setCategories(categoryResult.value);
@@ -110,7 +106,6 @@ function App() {
         if (progressResult.status === 'fulfilled') setProgress(progressResult.value);
         if (recommendationResult.status === 'fulfilled') setRecommendations(recommendationResult.value);
         if (sessionResult.status === 'fulfilled') setSessions(sessionResult.value);
-        if (languageResult.status === 'fulfilled') setLanguages(languageResult.value);
         if (topicResult.status === 'rejected') setError(errorMessage(topicResult.reason));
       } catch (err) {
         if (!cancelled) setError(errorMessage(err));
@@ -134,7 +129,7 @@ function App() {
   async function openTopic(selection: TopicSummary) {
     if (!profile || busy) return;
     setBusy(true); setError(''); setNotice(''); setPage('workspace'); setSession(null); setTopic(null); setLesson(null);
-    setMessages([]); setSimulation(null); setProblem(null); setProblems([]); setCodeResult(null); setSubmission(null); setPracticeOpen(false); setSceneUnavailable(false);
+    setMessages([]); setSimulation(null); setProblem(null); setProblems([]); setSubmission(null); setPracticeOpen(false); setSceneUnavailable(false);
     try {
       const [detail, lessonList, problemList, visualization] = await Promise.all([
         getTopic(selection.topic_id),
@@ -291,17 +286,6 @@ function App() {
     finally { setBusy(false); }
   }
 
-  async function executeCode() {
-    if (!code.trim() || busy) return;
-    setBusy(true); setError(''); setCodeResult(null);
-    try { setCodeResult(await runCode(selectedLanguage, code, stdin)); }
-    catch (err) {
-      if (err instanceof ApiError && (err.status === 503 || err.code === 'EXECUTION_UNAVAILABLE')) {
-        setNotice('Code execution is disabled by the current backend configuration. The sandbox endpoint is available when an execution mode is enabled.');
-      } else setError(errorMessage(err));
-    } finally { setBusy(false); }
-  }
-
   async function evaluateProblem() {
     if (!problem || !session || busy || !code.trim()) return;
     setBusy(true); setError(''); setSubmission(null);
@@ -389,10 +373,8 @@ function App() {
             onStep={moveSimulation} onLessonComplete={markLessonComplete} onFinish={finishSession} onOpenTopicList={() => navigate('explore')}
             sceneUnavailable={sceneUnavailable} onSceneUnavailable={() => setSceneUnavailable(true)}
             languages={LANGUAGES} selectedLanguage={selectedLanguage} setSelectedLanguage={changeLanguage}
-            code={code} setCode={setCode} stdin={stdin} setStdin={setStdin} onRunCode={executeCode} codeResult={codeResult}
-            onProblemSelect={selectProblem}
+            code={code} setCode={setCode} onProblemSelect={selectProblem}
             onSubmitProblem={evaluateProblem} submission={submission} practiceOpen={practiceOpen} setPracticeOpen={setPracticeOpen}
-            runtimeAvailable={languages?.execution_available ?? false}
           />}
         </main>
       </div>
@@ -476,18 +458,16 @@ function WorkspacePage(props: {
   onStep: (direction: 'forward' | 'backward' | 'goto', index?: number) => void; onLessonComplete: () => void; onFinish: () => void;
   onOpenTopicList: () => void; sceneUnavailable: boolean; onSceneUnavailable: () => void; languages: ApiLanguage[];
   selectedLanguage: ApiLanguage; setSelectedLanguage: (value: ApiLanguage) => void; code: string; setCode: (value: string) => void;
-  stdin: string; setStdin: (value: string) => void; onRunCode: () => void; codeResult: CodeRunResponse | null;
   onProblemSelect: (id: string) => void; onSubmitProblem: () => void; submission: SubmissionResponse | null;
-  practiceOpen: boolean; setPracticeOpen: (value: boolean) => void; runtimeAvailable: boolean;
+  practiceOpen: boolean; setPracticeOpen: (value: boolean) => void;
 }) {
   const { session, topic, lesson, messages, simulation, problem, problems, busy, streamingText } = props;
   const [activeLessonStep, setActiveLessonStep] = useState(0);
-  const [codeOpen, setCodeOpen] = useState(false);
   const codeSectionRef = useRef<HTMLElement | null>(null);
   useEffect(() => setActiveLessonStep(0), [lesson?.lesson_id]);
   const lessonStep = lesson?.sections[Math.min(activeLessonStep, Math.max(0, (lesson?.sections.length ?? 1) - 1))];
   function openCodeSection() {
-    setCodeOpen(true);
+    props.setPracticeOpen(true);
     window.requestAnimationFrame(() => codeSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   }
   if (!session) return <section className="workspace-empty"><div className="workspace-empty-icon"><BookOpen size={24} /></div><span className="eyebrow">Learning workspace</span><h1>Choose where to begin.</h1><p>Open a topic from the curriculum to start a session with the lesson tools it supports.</p><button className="button button-primary" type="button" onClick={props.onOpenTopicList}>Explore topics <ArrowRight size={14} /></button></section>;
@@ -543,23 +523,15 @@ function WorkspacePage(props: {
             onSubmit={props.onChat}
           />
 
-          {topic?.capabilities.practice_problems && <section className="practice-panel panel">
+          {topic?.capabilities.practice_problems && <section className="practice-panel panel" id="code-section" ref={codeSectionRef}>
             <button className="practice-toggle" type="button" onClick={() => props.setPracticeOpen(!props.practiceOpen)} aria-expanded={props.practiceOpen}><div><div className="panel-icon"><Code2 size={17} /></div><div><span className="panel-kicker">APPLY THE IDEA</span><h2>Practice problem</h2><p>{problem?.title ?? `${problems.length} problem${problems.length === 1 ? '' : 's'} available for this topic`}</p></div></div>{props.practiceOpen ? <ChevronDown className="chevron-up" size={18} /> : <ChevronRight size={18} />}</button>
               {props.practiceOpen && <div className="practice-content"><div className="practice-problem-copy">{problems.length > 1 && <label className="practice-select">Choose a problem<select value={problem?.problem_id ?? ''} onChange={(event) => void props.onProblemSelect(event.target.value)}>{problems.map((item) => <option key={item.problem_id} value={item.problem_id}>{item.title} · {pretty(item.difficulty)}</option>)}</select></label>}{problem ? <><div className="problem-description"><h3>{problem.title}</h3><p>{problem.description}</p>{problem.constraints.length > 0 && <div><span>Constraints</span><ul>{problem.constraints.map((item) => <li key={item}>{item}</li>)}</ul></div>}{problem.examples.slice(0, 1).map((example, index) => <pre key={index}><code>Input: {JSON.stringify(example.input)}{'\n'}Output: {JSON.stringify(example.output)}{'\n'}{example.explanation}</code></pre>)}</div></> : <p>Practice problems are not available for this topic.</p>}</div>
               {problem && <div className="practice-editor"><CodeEditor language={props.selectedLanguage} languages={props.languages} setLanguage={props.setSelectedLanguage} code={props.code} setCode={props.setCode} onRun={props.onSubmitProblem} busy={busy} buttonLabel="Submit solution" />{props.submission && <SubmissionResult result={props.submission} />}</div>}</div>}
           </section>}
-
-          <section className="sandbox-panel panel" id="code-section" ref={codeSectionRef}>
-            <button className="practice-toggle code-section-toggle" type="button" onClick={() => setCodeOpen(!codeOpen)} aria-expanded={codeOpen}>
-              <div><div className="panel-icon"><Terminal size={17} /></div><div><span className="panel-kicker">CODE SANDBOX</span><h2>Try a small experiment</h2><p>{codeOpen ? 'Editor and execution controls' : 'Open the editor to try this idea in code'}</p></div></div>
-              {codeOpen ? <ChevronDown className="chevron-up" size={18} /> : <ChevronRight size={18} />}
-            </button>
-            {codeOpen && <><div className="sandbox-panel-meta"><span>Run a snippet with the backend’s configured execution mode.</span><StatusPill tone={props.runtimeAvailable ? 'live' : 'muted'}>{props.runtimeAvailable ? 'Runtime available' : 'Execution disabled'}</StatusPill></div><div className="sandbox-editor-wrap"><CodeEditor language={props.selectedLanguage} languages={props.languages} setLanguage={props.setSelectedLanguage} code={props.code} setCode={props.setCode} onRun={props.onRunCode} busy={busy} buttonLabel="Run code" />{props.codeResult && <CodeResult result={props.codeResult} />}</div></>}
-          </section>
         </div>
 
         <aside className="workspace-aside product-workspace-aside">
-          <section className="panel code-launch-card"><div className="panel-kicker"><Code2 size={14} /> APPLY THE IDEA</div><h3>Try it in code</h3><p>Open a focused editor to run a snippet or submit a solution.</p><button className="button button-primary" type="button" onClick={openCodeSection}>Open code section <ArrowRight size={15} /></button></section>
+          {topic?.capabilities.practice_problems && <section className="panel code-launch-card"><div className="panel-kicker"><Code2 size={14} /> APPLY THE IDEA</div><h3>Try it in code</h3><p>Open the practice editor to write and test a solution.</p><button className="button button-primary" type="button" onClick={openCodeSection}>Open practice section <ArrowRight size={15} /></button></section>}
           <section className="panel workspace-side-card"><div className="panel-kicker"><BookOpen size={14} /> IN THIS SESSION</div><h3>{topic?.title ?? session.custom_topic ?? session.topic_title}</h3><p>{topic?.summary ?? session.custom_question ?? 'A custom tutor conversation.'}</p>{topic && <><div className="side-complexity"><span>Time</span><strong>{topic.complexity_time}</strong><span>Space</span><strong>{topic.complexity_space}</strong></div><div className="capability-list"><span>Available tools</span>{[['Lesson', topic.capabilities.lesson], ['Simulator', topic.capabilities.simulator], ['Practice', topic.capabilities.practice_problems], ['Assessment', topic.capabilities.assessment]].map(([label, enabled]) => <div key={String(label)}><span className={`capability-dot ${enabled ? 'on' : ''}`} />{label}<strong>{enabled ? 'Ready' : '—'}</strong></div>)}</div></>}</section>
           {lesson && <section className="panel lesson-outline"><div className="panel-kicker">LESSON STEPS</div>{lesson.sections.map((section, index) => <button type="button" key={section.section_id} className={index === activeLessonStep ? 'outline-current' : ''} aria-current={index === activeLessonStep ? 'step' : undefined} onClick={() => setActiveLessonStep(index)}><span>{String(index + 1).padStart(2, '0')}</span><span>{section.title}</span>{index === activeLessonStep && <span className="outline-dot" />}</button>)}</section>}
           {simulation && <section className="panel session-policy"><div className="panel-kicker"><Activity size={14} /> TRACE DETAILS</div><div className="policy-row"><span>Step</span><strong>{simulation.current_step} / {simulation.total_steps}</strong></div><div className="policy-row"><span>Worst case</span><strong>{simulation.complexity_metadata.time_worst}</strong></div><div className="policy-row"><span>Space</span><strong>{simulation.complexity_metadata.space}</strong></div><p className="policy-note">{simulation.complexity_metadata.notes}</p></section>}
@@ -575,11 +547,6 @@ function CodeEditor({ language, languages, setLanguage, code, setCode, onRun, bu
   onRun: () => void; busy: boolean; buttonLabel: string;
 }) {
   return <div className="code-editor"><div className="code-editor-top"><span className="code-window-dots"><i /><i /><i /></span><select aria-label="Code language" value={language} onChange={(event) => setLanguage(event.target.value as ApiLanguage)}>{languages.map((item) => <option value={item} key={item}>{pretty(item)}</option>)}</select><span className="editor-file">main.{language === 'python' ? 'py' : language === 'javascript' ? 'js' : language === 'cpp' ? 'cpp' : 'java'}</span></div><textarea spellCheck={false} aria-label="Code editor" value={code} onChange={(event) => setCode(event.target.value)} placeholder={language === 'python' ? 'print("TraceLab")' : 'Write your code here…'} /><div className="code-editor-footer"><span><LockKeyhole size={12} /> Isolated by backend policy</span><button className="button button-primary button-small" type="button" onClick={onRun} disabled={busy || !code.trim()}><Play size={12} /> {busy ? 'Running…' : buttonLabel}</button></div></div>;
-}
-
-function CodeResult({ result }: { result: CodeRunResponse }) {
-  const unavailable = result.status === 'execution_unavailable' || result.status === 'blocked';
-  return <div className={`execution-result ${result.accepted ? 'accepted' : unavailable ? 'unavailable' : 'failed'}`}><div className="execution-result-top"><span>{unavailable ? 'Runtime unavailable' : result.accepted ? 'Execution complete' : pretty(result.status)}</span><span>{result.execution_time_ms} ms · {result.isolation_level}</span></div>{result.stdout && <pre>{result.stdout}</pre>}{result.stderr && <pre className="stderr">{result.stderr}</pre>}{unavailable && <p>{result.blocked_reason ?? 'Code execution is unavailable in this backend configuration.'}</p>}</div>;
 }
 
 function SubmissionResult({ result }: { result: SubmissionResponse }) {
