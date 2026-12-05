@@ -184,3 +184,50 @@ def test_idempotency_and_concurrent_requests_respect_turn_limits():
             assert final_state["hints_used"] <= 2
 
     asyncio.run(_run())
+
+
+def test_turn_1_clarification_caps_run_to_one_hint_and_preserves_understanding():
+    def _clarify_then_assess(_sys: str, user_prompt: str) -> LLMAssessmentPayload:
+        submission = user_prompt.split("<learner_submission>", 1)[-1].lower()
+        if "need a bit more detail" in submission or "clarify" in submission:
+            return LLMAssessmentPayload(
+                classification="clarification_needed",
+                completeness_score=0.2,
+                conceptual_understanding_score=0.3,
+                confidence=0.88,
+                needs_clarification=True,
+                clarification_reason="Learner statement is ambiguous.",
+            )
+        return _keyword_assess(_sys, user_prompt)
+
+    client = TestClient(
+        create_app(provider=ScriptedMockProvider(assess_fn=_clarify_then_assess, tutor_fn=default_tutor_fn))
+    )
+
+    # Path A: Turn 1 clarification -> Turn 2 wrong (Hint 1) -> Turn 3 wrong (reveal solution, hints stay 1)
+    sid_a = client.post("/api/sessions").json()["session_id"]
+    t1 = client.post(f"/api/sessions/{sid_a}/interact", json={"message": "Need a bit more detail on bounds"}).json()
+    assert t1["action"] == TutorAction.ASK_CLARIFICATION.value
+    assert t1["clarification_used"] is True
+    assert t1["hints_used"] == 0
+
+    t2 = client.post(f"/api/sessions/{sid_a}/interact", json={"message": "wrong guess 2"}).json()
+    assert t2["action"] == TutorAction.GIVE_HINT.value
+    assert t2["hint_number"] == 1
+    assert t2["hints_used"] == 1
+
+    t3 = client.post(f"/api/sessions/{sid_a}/interact", json={"message": "wrong guess 3"}).json()
+    assert t3["action"] == TutorAction.REVEAL_SOLUTION.value
+    assert t3["hints_used"] == 1  # Only Hint 1 may be provided when clarification was used on Turn 1
+    assert t3["understanding_level"] == UnderstandingLevel.GETTING_STARTED.value
+
+    # Path B: Turn 1 clarification -> Turn 2 correct -> Demonstrated Understanding (clarification does not penalize)
+    sid_b = client.post("/api/sessions").json()["session_id"]
+    c1 = client.post(f"/api/sessions/{sid_b}/interact", json={"message": "Could you clarify the task format?"}).json()
+    assert c1["action"] == TutorAction.ASK_CLARIFICATION.value
+    c2 = client.post(
+        f"/api/sessions/{sid_b}/interact",
+        json={"message": "low=0, high=8, mid = 4 (23), low=5, mid = 6 (38), high=5, mid = 5 (31), index 5, 3 inspected"},
+    ).json()
+    assert c2["action"] == TutorAction.COMPLETE_SUMMARY.value
+    assert c2["understanding_level"] == UnderstandingLevel.DEMONSTRATED_UNDERSTANDING.value

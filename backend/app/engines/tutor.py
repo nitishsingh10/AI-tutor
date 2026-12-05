@@ -126,7 +126,7 @@ class TutorEngine:
                 "STRICT RULE: Do NOT include any clue, hint, or answer. Set contains_clue=false."
             ),
             TutorAction.GIVE_HINT: (
-                f"ACTION: Act as a programming course instructor teaching Lesson Step {decision.hint_number} of 2.\n"
+                f"ACTION: Provide Hint {decision.hint_number} of 2 tailored to the learner's exact gap.\n"
                 f"Teaching Goal: "
                 + (hint1_goal if decision.hint_number == 1 else hint2_goal)
                 + (
@@ -134,9 +134,10 @@ class TutorEngine:
                     if decision.hint_number and len(card.course_steps) >= decision.hint_number
                     else ""
                 )
-                + "\nSTRICT RULE: If the student said they don't know or made a mistake, DO NOT be vague—explicitly teach "
-                "this step with clear intuition and the exact numbers for this step, then ask them to try the next step. "
-                "Do NOT reveal the final solution/answer yet. Set contains_clue=true."
+                + "\nSTRICT RULES: Target ONLY the missing elements and misconceptions identified in the assessment. "
+                "Do NOT repeat steps the learner already got right; if they computed an early middle value, focus on the boundary update "
+                "or next iteration they skipped. Guide incrementally without revealing the final answer/index/count or worked solution. "
+                "Set contains_clue=true."
             ),
             TutorAction.COMPLETE_SUMMARY: (
                 "ACTION: Confirm the learner's correct understanding and produce the final summary.\n"

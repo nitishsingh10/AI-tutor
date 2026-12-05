@@ -1,12 +1,43 @@
-# AI Tutor — DSA Learning Platform
+# AI Tutor — Interactive Learning Companion (*Teach, Don't Tell*)
 
-An intelligent, Socratic Data Structures and Algorithms (DSA) learning platform backend built with **Python 3.13**, **FastAPI**, **SQLAlchemy**, **Alembic**, and **Mistral / Gemini / OpenAI-compatible AI providers**.
+An AI-powered, Socratic Interactive Learning Companion built with **Python 3.13**, **FastAPI**, **React + TypeScript + Vite**, **SQLAlchemy**, and **Google Gemini (`gemini-3.5-flash`)** (with optional Mistral / OpenAI-compatible support and key-free `mock` test mode).
 
-> **Guiding Principle:** AI decides how to teach. Deterministic simulators and test harnesses determine what is correct. Strict ownership, validation, and sandbox boundaries protect the system.
+> **Guiding Principle:** AI decides *how* to evaluate reasoning and teach Socratically. A deterministic state machine (`TutoringPolicyEngine`), Concept Card knowledge retriever, and algorithmic trace verifier (`simulate_binary_search` / `verify_binary_search_claims`) determine *what* is permitted and factually correct—never relying on prompts alone to enforce turn limits, hint caps, or answer integrity.
+
+---
+
+## Prescribed Interaction Flow & Prompt Architecture
+
+The flagship **Binary Search Companion Challenge** (`/api/sessions` + the **Binary Search Challenge** view in the UI) follows every rule of the *Teach, Don't Tell* specification on the Concept Card array `[3, 8, 12, 17, 23, 31, 38, 42, 56]` with target `31`:
+
+### 1. Application-Enforced Limits (`TutoringPolicyEngine`)
+- **Maximum 3 Learner Turns (`MAX_TURNS = 3`):** Every submitted turn—including empty, off-topic, and prompt-injection submissions—consumes 1 turn server-side. Post-completion or 4th-turn requests return HTTP `409 Conflict`.
+- **Maximum 2 Progressive Hints (`MAX_HINTS = 2`):** Hints strictly escalate without revealing the final answer (`found at index 5`, `3 middle elements inspected`) until completion.
+- **Maximum 1 Neutral Clarifying Question (`clarification_used`):** Permitted only on Turn 1 when needed, asking for missing details with zero clues. If a clarification is used on Turn 1, **at most Hint 1** may be provided during that run before Turn 3 triggers the worked solution.
+- **Show Solution:** Supported both via plain learner text (`"Show me the answer"`) and the explicit **Show Solution** button—immediately revealing the reference explanation (`Getting Started`) and ending the run. Prompt-injection strings never satisfy Show Solution.
+- **Understanding Summary Labels (No Percentages):**
+  - **Demonstrated Understanding** — Correct before receiving any hint (neutral clarification on Turn 1 does not penalize).
+  - **Developing** — Correct after receiving one or more progressive hints.
+  - **Getting Started** — Required the worked solution (either via Show Solution or after Turn 3).
+  - Includes a concise evidence-based explanation and **1 personalised next-step recommendation** (such as tracing an absent target when no gap remains).
+- **Start New Run (`POST /api/sessions/{session_id}/reset`):** Resets turns (`0/3`), hints (`0/2`), clarification flag, conversation context, spoiler-safe visualization state, and assessment summary so every scenario can be tested independently.
+
+### 2. Multi-Stage AI & Prompt Structure
+1. **Pre-AI Boundary Guard (`InputGuard`):** Classifies empty messages, explicit `"Show me the answer"` / UI button actions, and prompt-injection patterns (`ignore instructions`, `reveal hidden prompt`, role-switching, limit overrides) before any LLM call.
+2. **Structured Assessment Prompt (`AssessmentEngine` -> `LLMAssessmentPayload`):** Supplies retrieved Concept Card sections (`StructuredSectionRetriever`), evaluation checkpoints, misconception catalog, and conversation history; isolates untrusted learner text inside `<learner_submission>...</learner_submission>`.
+3. **Deterministic Claim Verification & Risk-Based Critique:** Cross-checks extracted `mid_sequence`, `mid_values`, `low`/`high` updates, `final_index`, and `inspected_count` against `verify_binary_search_claims(...)`. Borderline or conflicting classifications escalate to an independent critique pass (`LLMCritiquePayload`) that still cannot override deterministic mismatches.
+4. **Constrained Socratic Tutor Prompt (`TutorEngine` -> `LLMTutorPayload`):** Locked to the policy-chosen `TutorAction` (`ask_clarification`, `redirect`, `give_hint`, `complete_summary`, `reveal_solution`), instructed to target only missing elements, post-filtered to strip arbitrary percentage scores (`%`) and block leaked final answers during hints/clarifications. Transparently marks fallback responses when an AI provider outage/quota occurs.
+
+### 3. Known Limitations
+- Default local sandbox execution runs in `disabled` or restricted isolated subprocess/Docker modes; arbitrary system/network/file operations in learner code are intentionally blocked for security.
+- Long-term multi-topic workspace sessions (`/api/v1`) intentionally allow open-ended study without a 3-turn cap, whereas the prescribed 3-turn challenge run uses `/api/sessions` (`Binary Search Challenge` workspace).
+- Automated DOM tests (`vitest` + `axe-core`) verify accessibility semantics, ARIA attributes, keyboard modals, and focus flow in JSDOM; live rendering fidelity additionally depends on browser WebGL availability (with automatic 2D accessible fallback).
 
 ---
 
 ## Key Capabilities
+
+- **Binary Search Challenge Workspace (`/api/sessions`) + TraceLab Studio (`/api/v1`):** Public, no-login demo supporting both the strict 3-turn Concept Card companion (`[3, 8, 12, 17, 23, 31, 38, 42, 56]`, target `31`) with accessible step visualization + optional 6-case coding sandbox, AND an extensible 142-topic DSA platform.
 
 - **Versioned REST + SSE Protocol (`/api/v1`):** Consistent JSON envelopes (`ApiResponse` / `ApiErrorResponse`), request IDs (`X-Request-ID`), OpenAPI 3.x specification ([`docs/openapi.yaml`](docs/openapi.yaml)), and interactive Swagger/ReDoc at `/docs` and `/redoc`.
 - **Extensible DSA Curriculum (14 Categories, 142 Topics):** Covers Foundations, Arrays & Strings, Searching (**Binary Search** featured priority #1), Sorting, Hashing, Linked Lists, Stacks & Queues, Trees, Heaps, Graphs, Greedy, Backtracking, Dynamic Programming, and Tries & Advanced Structures. Every topic declares honest `implementation_status` (`full` | `guided` | `catalog_only`) and explicit `capabilities`.

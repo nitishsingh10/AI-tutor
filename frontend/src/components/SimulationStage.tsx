@@ -135,6 +135,8 @@ export default function SimulationStage({ simulation, sceneUnavailable, onSceneU
     const totalWeight = state.total_weight;
     const compCount = state.component_count ?? (typeof state.components === 'number' ? state.components : undefined);
 
+    const matrixDescId = `graph-meta-${simulation.simulation_id}`;
+
     return (
       <div className="graph-scene-wrap">
         <div className="svg-stage graph-svg-stage">
@@ -142,11 +144,16 @@ export default function SimulationStage({ simulation, sceneUnavailable, onSceneU
             viewBox="0 0 360 250"
             role="img"
             aria-label={`${simulation.algorithm_id.replaceAll('_', ' ')} graph execution trace`}
+            aria-describedby={matrixDescId}
           >
+            <title>{simulation.algorithm_id.replaceAll('_', ' ')} graph execution trace</title>
+            <desc>
+              {`Nodes: ${nodes.map((n) => n.id).join(', ')}. Visited: ${visited.join(', ') || 'none'}. Active queue or frontier: ${pending.join(', ') || 'empty'}.`}
+            </desc>
             {isDirected && (
               <defs>
                 <marker id="graph-arrow-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
-                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#5e6d61" />
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#88978a" />
                 </marker>
                 <marker id="graph-arrow-active" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
                   <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--cyan)" />
@@ -175,7 +182,7 @@ export default function SimulationStage({ simulation, sceneUnavailable, onSceneU
               const isCycle = cycleKey === `${u}->${v}`;
               const isMst = mstEdgeSet.has(`${u}--${v}`);
               const isActive = isMst || (visited.includes(u) && (visited.includes(v) || pending.includes(v)));
-              const stroke = isCycle ? 'var(--red)' : isMst ? 'var(--accent)' : isActive ? 'var(--cyan)' : '#445247';
+              const stroke = isCycle ? 'var(--red)' : isMst ? 'var(--accent)' : isActive ? 'var(--cyan)' : '#69786b';
               const marker = isDirected
                 ? (isCycle ? 'url(#graph-arrow-danger)' : isActive ? 'url(#graph-arrow-active)' : 'url(#graph-arrow-muted)')
                 : undefined;
@@ -245,7 +252,7 @@ export default function SimulationStage({ simulation, sceneUnavailable, onSceneU
             })}
           </svg>
 
-          <div className="graph-meta-strip">
+          <div id={matrixDescId} className="graph-meta-strip">
             <span>
               {viz === 'tree_dfs'
                 ? 'Stack / Order'
@@ -264,18 +271,18 @@ export default function SimulationStage({ simulation, sceneUnavailable, onSceneU
           </div>
 
           {matrix.length > 0 && (
-            <div className="graph-matrix-wrap" aria-label="All-pairs distance matrix">
+            <div className="graph-matrix-wrap" role="region" aria-label="All-pairs distance matrix" tabIndex={0}>
               <table className="graph-matrix-table mono">
                 <thead>
                   <tr>
-                    <th />
-                    {nodes.map((col) => <th key={String(col.id)}>{String(col.id)}</th>)}
+                    <th scope="col">Node</th>
+                    {nodes.map((col) => <th scope="col" key={String(col.id)}>{String(col.id)}</th>)}
                   </tr>
                 </thead>
                 <tbody>
                   {matrix.map((row, rIdx) => (
                     <tr key={rIdx}>
-                      <th>{String(nodes[rIdx]?.id ?? rIdx)}</th>
+                      <th scope="row">{String(nodes[rIdx]?.id ?? rIdx)}</th>
                       {row.map((cell, cIdx) => (
                         <td key={cIdx} className={cell === null ? 'is-inf' : ''}>{formatWeight(cell)}</td>
                       ))}
@@ -314,13 +321,13 @@ export default function SimulationStage({ simulation, sceneUnavailable, onSceneU
     return (
       <div className="graph-scene-wrap">
         <div className="ll-chain" role="list" aria-label="Linked list nodes">
-          {nodes.map((val, idx) => {
+            {nodes.map((val, idx) => {
             const isCurr = state.curr_idx === idx;
             const isPrev = state.prev_idx === idx;
             const target = nextPtrs[idx];
             const arrow = target === undefined ? '→' : target === -1 ? '→ null' : `→ [${nodes[target]}]`;
             return (
-              <div className="linked-entry" key={idx}>
+              <div className="linked-entry" role="listitem" key={idx}>
                 <div className={`fallback-cell ${isCurr ? 'current' : isPrev ? 'found' : ''}`}>
                   <strong>{String(val)}</strong>
                   <span>{isCurr ? 'curr' : isPrev ? 'prev' : idx}</span>
@@ -341,9 +348,9 @@ export default function SimulationStage({ simulation, sceneUnavailable, onSceneU
     if (!dp.length) return <EmptyStage />;
     return (
       <div className="graph-scene-wrap">
-        <div className="simulation-fallback-array dp-fallback-row">
+        <div className="simulation-fallback-array dp-fallback-row" role="list" aria-label="Dynamic programming values">
           {dp.map((val, idx) => (
-            <div key={idx} className={`fallback-cell ${idx === activeIdx ? 'found' : deps.includes(idx) ? 'current' : ''}`}>
+            <div key={idx} role="listitem" className={`fallback-cell ${idx === activeIdx ? 'found' : deps.includes(idx) ? 'current' : ''}`}>
               <strong>{val === null ? '∞' : String(val)}</strong>
               <span>dp[{idx}]</span>
             </div>
@@ -358,7 +365,7 @@ export default function SimulationStage({ simulation, sceneUnavailable, onSceneU
     if (!table.length) return <EmptyStage />;
     return (
       <div className="graph-scene-wrap">
-        <div className="graph-matrix-wrap">
+        <div className="graph-matrix-wrap" role="region" aria-label="2D dynamic programming table" tabIndex={0}>
           <table className="graph-matrix-table mono">
             <tbody>
               {table.map((row, rIdx) => (
@@ -382,7 +389,7 @@ function EmptyStage() {
   return (
     <div className="graph-scene-wrap">
       <div className="viz-empty">
-        <Eye size={16} />
+        <Eye size={16} aria-hidden="true" />
         <span>Advance the trace to inspect step-by-step execution state.</span>
       </div>
     </div>

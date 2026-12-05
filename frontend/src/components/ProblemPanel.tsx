@@ -7,7 +7,7 @@ export function ProblemPanel({ problem }: ProblemPanelProps) {
   return (
     <section className="panel problem-panel" aria-label="Concept card and practice problem">
       <div className="panel-header">
-        <h2 className="panel-title problem-title-group"><BookOpen size={15} /> Concept card</h2>
+        <h2 className="panel-title problem-title-group"><BookOpen size={15} aria-hidden="true" /> Concept card</h2>
         <div className="problem-badges">
           {problem.category && <span className="badge badge-cyan">{problem.category}</span>}
           {problem.difficulty && <span className="badge">{problem.difficulty}</span>}
@@ -16,14 +16,14 @@ export function ProblemPanel({ problem }: ProblemPanelProps) {
       <div className="panel-body">
         <div className="objective-callout"><strong>Learning objective</strong><br />{problem.learning_objective}</div>
         <div className="problem-subhead">
-          <h3><Target size={14} /> Practice challenge</h3>
+          <h3><Target size={14} aria-hidden="true" /> Practice challenge</h3>
           {problem.target !== null && problem.target !== undefined && <span className="target-value">target · {String(problem.target)}</span>}
         </div>
         <p className="problem-prompt">{problem.prompt}</p>
         {problem.array?.length > 0 && (
-          <div className="problem-array" aria-label="Problem input array">
+          <div className="problem-array" role="list" aria-label="Problem input array">
             {problem.array.map((value, index) => (
-              <div className="problem-cell" key={`${index}-${String(value)}`}><strong>{String(value)}</strong><span>{index}</span></div>
+              <div className="problem-cell" role="listitem" key={`${index}-${String(value)}`}><strong>{String(value)}</strong><span>idx {index}</span></div>
             ))}
           </div>
         )}

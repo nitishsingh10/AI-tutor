@@ -33,7 +33,7 @@ function renderBlocks(source: string): ReactNode[] {
     const line = lines[index];
     if (codeLines) {
       if (/^\s*```/.test(line)) {
-        blocks.push(<pre className="markdown-code" key={`code-${blocks.length}`}><code data-language={codeLanguage || undefined}>{codeLines.join('\n')}</code></pre>);
+        blocks.push(<pre className="markdown-code" key={`code-${blocks.length}`} tabIndex={0} aria-label={`${codeLanguage || 'Code'} snippet`}><code data-language={codeLanguage || undefined}>{codeLines.join('\n')}</code></pre>);
         codeLines = null;
         codeLanguage = '';
       } else codeLines.push(line);
@@ -63,7 +63,7 @@ function renderBlocks(source: string): ReactNode[] {
         rows.push(tableCells(lines[index + 1]));
         index += 1;
       }
-      blocks.push(<div className="markdown-table-wrap" key={`table-${blocks.length}`}><table><thead><tr>{headers.map((cell, cellIndex) => <th key={cellIndex}>{renderInline(cell)}</th>)}</tr></thead><tbody>{rows.map((row, rowIndex) => <tr key={rowIndex}>{headers.map((_, cellIndex) => <td key={cellIndex}>{renderInline(row[cellIndex] ?? '')}</td>)}</tr>)}</tbody></table></div>);
+      blocks.push(<div className="markdown-table-wrap" key={`table-${blocks.length}`} tabIndex={0} role="region" aria-label="Markdown comparison table"><table><thead><tr>{headers.map((cell, cellIndex) => <th scope="col" key={cellIndex}>{renderInline(cell)}</th>)}</tr></thead><tbody>{rows.map((row, rowIndex) => <tr key={rowIndex}>{headers.map((_, cellIndex) => <td key={cellIndex}>{renderInline(row[cellIndex] ?? '')}</td>)}</tr>)}</tbody></table></div>);
       continue;
     }
 
@@ -96,7 +96,7 @@ function renderBlocks(source: string): ReactNode[] {
     paragraph.push(line.trim());
   }
 
-  if (codeLines) blocks.push(<pre className="markdown-code" key={`code-${blocks.length}`}><code data-language={codeLanguage || undefined}>{codeLines.join('\n')}</code></pre>);
+  if (codeLines) blocks.push(<pre className="markdown-code" key={`code-${blocks.length}`} tabIndex={0} aria-label={`${codeLanguage || 'Code'} snippet`}><code data-language={codeLanguage || undefined}>{codeLines.join('\n')}</code></pre>);
   flushText();
   return blocks;
 }
@@ -114,7 +114,7 @@ function renderInline(text: string): ReactNode[] {
     if (token.startsWith('_') && token.endsWith('_')) return <em key={index}>{token.slice(1, -1)}</em>;
     if (token.startsWith('`') && token.endsWith('`')) return <code className="markdown-inline-code" key={index}>{token.slice(1, -1)}</code>;
     const link = token.match(/^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/);
-    if (link) return <a href={link[2]} key={index} rel="noreferrer" target="_blank">{link[1]}</a>;
+    if (link) return <a href={link[2]} key={index} rel="noreferrer" target="_blank">{link[1]}<span className="sr-only"> (opens in a new tab)</span></a>;
     return token;
   });
 }

@@ -44,15 +44,43 @@ export default function TutorPanel({
   const [fullscreen, setFullscreen] = useState(false);
   const feedRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const panelRef = useRef<HTMLElement | null>(null);
+  const fullscreenBtnRef = useRef<HTMLButtonElement | null>(null);
+  const wasFullscreen = useRef(false);
 
   useEffect(() => {
-    if (!fullscreen) return undefined;
+    if (!fullscreen) {
+      if (wasFullscreen.current) {
+        wasFullscreen.current = false;
+        fullscreenBtnRef.current?.focus();
+      }
+      return undefined;
+    }
+    wasFullscreen.current = true;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setFullscreen(false);
+        return;
+      }
+      if (event.key === 'Tab' && panelRef.current) {
+        const focusable = Array.from(
+          panelRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), select:not([disabled]), textarea:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
+          ),
+        );
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -74,16 +102,20 @@ export default function TutorPanel({
 
   return (
     <section
+      ref={panelRef}
       className={`tutor-panel panel ${fullscreen ? 'is-fullscreen' : ''}`}
-      aria-label="AI Tutor"
+      role={fullscreen ? 'dialog' : 'region'}
+      aria-modal={fullscreen ? 'true' : undefined}
+      aria-label={fullscreen ? undefined : 'AI Tutor'}
+      aria-labelledby={fullscreen ? 'tutor-panel-title' : undefined}
     >
       <div className="panel-header tutor-heading">
         <div className="tutor-heading-main">
           <div className="panel-icon">
-            <Bot size={17} />
+            <Bot size={17} aria-hidden="true" />
           </div>
           <div>
-            <h2>Think it through</h2>
+            <h2 id="tutor-panel-title">Think it through</h2>
             <span>
               {fullscreen
                 ? `${titleLabel} · Press Esc to exit full screen`
@@ -109,27 +141,35 @@ export default function TutorPanel({
             </select>
           </label>
           <span className="status-pill live">
-            <span className="status-dot" /> Tutor ready
+            <span className="status-dot" aria-hidden="true" /> Tutor ready
           </span>
           <button
+            ref={fullscreenBtnRef}
             type="button"
             className="button button-quiet button-small tutor-fullscreen-btn"
             aria-pressed={fullscreen}
             aria-label={fullscreen ? 'Exit full screen AI tutor' : 'Open AI tutor in full screen'}
             onClick={() => setFullscreen((prev) => !prev)}
           >
-            {fullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+            {fullscreen ? <Minimize2 size={14} aria-hidden="true" /> : <Maximize2 size={14} aria-hidden="true" />}
             <span>{fullscreen ? 'Exit full screen' : 'Full screen'}</span>
           </button>
         </div>
       </div>
 
       <div className="panel-body tutor-body">
-        <div ref={feedRef} className="chat-feed" aria-live="polite">
+        <div
+          ref={feedRef}
+          className="chat-feed"
+          role="region"
+          aria-label="Tutor conversation messages"
+          aria-live="polite"
+          tabIndex={0}
+        >
           {session.custom_question && messages.length === 0 && (
             <article className="message learner-message">
               <div className="message-meta">
-                <span className="avatar learner-avatar">
+                <span className="avatar learner-avatar" aria-hidden="true">
                   <UserRound size={14} />
                 </span>
                 <strong>You</strong>
@@ -142,7 +182,7 @@ export default function TutorPanel({
           {!messages.length && !streamingText && !session.custom_question && (
             <article className="message tutor-message">
               <div className="message-meta">
-                <span className="avatar tutor-avatar">
+                <span className="avatar tutor-avatar" aria-hidden="true">
                   <Bot size={14} />
                 </span>
                 <strong>TraceLab tutor</strong>
@@ -164,7 +204,7 @@ export default function TutorPanel({
               key={item.message_id}
             >
               <div className="message-meta">
-                <span className={`avatar ${item.role === 'learner' ? 'learner-avatar' : 'tutor-avatar'}`}>
+                <span className={`avatar ${item.role === 'learner' ? 'learner-avatar' : 'tutor-avatar'}`} aria-hidden="true">
                   {item.role === 'learner' ? <UserRound size={14} /> : <Bot size={14} />}
                 </span>
                 <strong>{item.role === 'learner' ? 'You' : 'TraceLab tutor'}</strong>
@@ -181,14 +221,14 @@ export default function TutorPanel({
           {streamingText && (
             <article className="message tutor-message">
               <div className="message-meta">
-                <span className="avatar tutor-avatar">
+                <span className="avatar tutor-avatar" aria-hidden="true">
                   <Bot size={14} />
                 </span>
                 <strong>TraceLab tutor</strong>
                 <span className="message-tag">Responding…</span>
               </div>
               <MarkdownContent content={streamingText} />
-              <span className="stream-cursor">▍</span>
+              <span className="stream-cursor" aria-hidden="true">▍</span>
             </article>
           )}
         </div>
@@ -221,7 +261,7 @@ export default function TutorPanel({
               type="submit"
               disabled={busy || !chatInput.trim() || session.status === 'completed'}
             >
-              <Send size={14} /> {busy ? 'Thinking…' : 'Send to tutor'}
+              <Send size={14} aria-hidden="true" /> {busy ? 'Thinking…' : 'Send to tutor'}
             </button>
           </div>
         </form>
