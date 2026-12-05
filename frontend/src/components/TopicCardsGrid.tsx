@@ -2,8 +2,14 @@ import { useMemo, useState } from 'react';
 import { ArrowRight, Layers, Plus, Search, Waypoints } from 'lucide-react';
 import type { CatalogModule } from '../types';
 
+type TopicCardModule = CatalogModule & {
+  complexity?: string;
+  preview_snippet?: string;
+  learning_objective?: string;
+};
+
 interface TopicCardsGridProps {
-  modules: CatalogModule[];
+  modules: TopicCardModule[];
   activeModuleId: string;
   onSelectModule: (moduleId: string) => void;
   onOpenCustom: () => void;
