@@ -84,30 +84,3 @@ export function executeSandboxCode(
     body: JSON.stringify({ language, code, stdin }),
   });
 }
-
-export interface BinarySearchCaseResult {
-  array: number[];
-  target: number;
-  expected: number;
-  actual: number | null;
-  passed: boolean;
-  error: string | null;
-}
-
-export interface BinarySearchSandboxEvaluation {
-  accepted: boolean;
-  passed_count: number;
-  total_count: number;
-  results: BinarySearchCaseResult[];
-  error: string | null;
-}
-
-export function evaluateBinarySearchSandbox(
-  sessionId: string,
-  code: string,
-): Promise<BinarySearchSandboxEvaluation> {
-  return requestJson<BinarySearchSandboxEvaluation>(`/api/sessions/${encodeURIComponent(sessionId)}/sandbox`, {
-    method: 'POST',
-    body: JSON.stringify({ code }),
-  });
-}

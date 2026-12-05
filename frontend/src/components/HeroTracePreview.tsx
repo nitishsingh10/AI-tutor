@@ -30,7 +30,7 @@ export default function HeroTracePreview() {
   return (
     <div className="hero-trace-preview">
       <div className="hero-preview-heading">
-        <span><i className="scene-live-mark" aria-hidden="true" /> Binary search trace</span>
+        <span><i className="scene-live-mark" /> Binary search trace</span>
         <span aria-live="off">Step {step + 1} of {trace.length}</span>
       </div>
       <div className="hero-preview-scene">

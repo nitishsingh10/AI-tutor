@@ -1,28 +1,29 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
-import type { InteractionResponse, PublicProblem } from './types';
+import type { HealthResponse, InteractionResponse, ModulesCatalogResponse, SandboxRunResult } from './types';
 
-const BASE_PROBLEM: PublicProblem = {
+const BASE_PROBLEM = {
   module_id: 'binary_search',
   title: 'Binary Search',
   category: 'Searching',
   difficulty: 'Beginner',
   viz_type: 'binary_search',
   learning_objective: 'Explain how Binary Search works on a sorted array.',
-  prompt: 'Consider the following sorted array: [3, 8, 12, 17, 23, 31, 38, 42, 56]. Target: 31.',
+  prompt: 'Locate 31 in [3, 8, 12, 17, 23, 31, 38, 42, 56].',
   requirements: ['Initial low and high', 'Each mid and array[mid]', 'Boundary updates', 'Final index', 'Count inspected'],
   array: [3, 8, 12, 17, 23, 31, 38, 42, 56],
   target: 31,
   core_rules: ['mid = floor((low + high) / 2)'],
   important_points: ['Input must be sorted in ascending order.'],
   starter_code: {
-    python: 'def binary_search(arr, target):\n    return 5',
+    python: 'print("py-ready")',
+    javascript: 'console.log("js-ready")',
   },
 };
 
-const INITIAL_CHALLENGE: InteractionResponse = {
-  session_id: 'sess-bs-1',
+const INITIAL_SESSION: InteractionResponse = {
+  session_id: 'sess-1',
   module_id: 'binary_search',
   run_status: 'active',
   turns_used: 0,
@@ -58,6 +59,12 @@ const INITIAL_CHALLENGE: InteractionResponse = {
           mid: null,
           mid_value: null,
           target: 31,
+          comparison: '',
+          decision: '',
+          next_low: null,
+          next_high: null,
+          found: false,
+          inspected_count: 0,
           element_states: Array(9).fill('active'),
         },
       },
@@ -73,15 +80,15 @@ const INITIAL_CHALLENGE: InteractionResponse = {
   fallback_notice: null,
 };
 
-const REVEALED_CHALLENGE: InteractionResponse = {
-  ...INITIAL_CHALLENGE,
+const REVEALED_SESSION: InteractionResponse = {
+  ...INITIAL_SESSION,
   run_status: 'completed',
   turns_used: 1,
   turns_remaining: 2,
   solution_revealed: true,
   action: 'reveal_solution',
   tutor_message: 'Here is the worked solution.',
-  worked_solution: 'Iteration 1: mid=4 (23), low=5. Iteration 2: mid=6 (38), high=5. Iteration 3: mid=5 (31), found at index 5.',
+  worked_solution: 'Iteration 1: mid=4 (23), low=5. Iteration 2: mid=6 (38), high=5. Iteration 3: mid=5 (31), found.',
   understanding_level: 'Getting Started',
   summary: {
     understanding_level: 'Getting Started',
@@ -91,16 +98,42 @@ const REVEALED_CHALLENGE: InteractionResponse = {
     next_step_recommendation: 'Practise tracing low, high, and mid step by step.',
   },
   visualization: {
-    ...INITIAL_CHALLENGE.visualization,
+    ...INITIAL_SESSION.visualization,
     mode: 'full_solution_trace',
+    title: 'Complete Binary Search Execution Trace',
     is_spoiler_free: false,
     steps: [
-      INITIAL_CHALLENGE.visualization.steps[0],
+      {
+        step_index: 0,
+        title: 'Iteration 1',
+        narration: 'mid=4, val=23 < 31 -> low=5',
+        state: {
+          iteration: 1,
+          low: 0,
+          high: 8,
+          mid: 4,
+          mid_value: 23,
+          target: 31,
+          decision: 'Set low = 5',
+          inspected_count: 1,
+          element_states: ['active', 'active', 'active', 'active', 'mid', 'active', 'active', 'active', 'active'],
+        },
+      },
       {
         step_index: 1,
-        title: 'Iteration 1',
-        narration: 'Inspect mid=4 (23). Set low=5.',
-        state: { iteration: 1, low: 0, high: 8, mid: 4, mid_value: 23, target: 31, element_states: Array(9).fill('active') },
+        title: 'Iteration 2',
+        narration: 'mid=6, val=38 > 31 -> high=5',
+        state: {
+          iteration: 2,
+          low: 5,
+          high: 8,
+          mid: 6,
+          mid_value: 38,
+          target: 31,
+          decision: 'Set high = 5',
+          inspected_count: 2,
+          element_states: ['discarded', 'discarded', 'discarded', 'discarded', 'discarded', 'active', 'mid', 'active', 'active'],
+        },
       },
     ],
   },
@@ -111,106 +144,86 @@ const REVEALED_CHALLENGE: InteractionResponse = {
       action: 'reveal_solution',
       hint_number: null,
       tutor_message: 'Here is the worked solution.',
-      worked_solution: 'Iteration 1: mid=4 (23), low=5. Iteration 2: mid=6 (38), high=5. Iteration 3: mid=5 (31), found at index 5.',
+      worked_solution: 'Iteration 1...',
       is_fallback: false,
     },
   ],
 };
 
-function okEnvelope(data: unknown) {
-  return new Response(
-    JSON.stringify({
-      success: true,
-      data,
-      meta: { request_id: 'req-1', timestamp: '2026-12-05T10:00:00Z', pagination: null },
-    }),
-    { status: 200 },
-  );
-}
+const MODULES_MOCK: ModulesCatalogResponse = {
+  default_module: 'binary_search',
+  modules: [
+    { module_id: 'binary_search', title: 'Binary Search', category: 'Searching', difficulty: 'Beginner', viz_type: 'binary_search' },
+    { module_id: 'bubble_sort', title: 'Sorting — Bubble Sort Trace', category: 'Sorting', difficulty: 'Beginner', viz_type: 'sorting' },
+  ],
+};
 
-describe('App integration flow', () => {
+const HEALTH_MOCK: HealthResponse = {
+  status: 'ok',
+  provider: { provider: 'mistral', model: 'mistral-small-latest', configured: true, status: 'ready' },
+  active_module: 'binary_search',
+};
+
+describe('App', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
-    window.localStorage.clear();
   });
 
-  it('loads TraceLab home without login, opens Binary Search Challenge, supports Show Solution and Start New Run, and browses DSA catalog', async () => {
+  it('renders GitHub-style product UI, handles Show Solution, animation playback, Start New Run, and multi-language code execution without test cases', async () => {
+    const sandboxResult: SandboxRunResult = {
+      language: 'javascript',
+      accepted: true,
+      blocked_reason: null,
+      stdout: 'js-ready\n',
+      stderr: '',
+      exit_code: 0,
+      execution_time_ms: 15,
+      timed_out: false,
+    };
+
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
-      if (url.endsWith('/api/v1/auth/guest')) {
-        return okEnvelope({
-          access_token: 'guest-token',
-          token_type: 'bearer',
-          expires_at: '2026-12-06T10:00:00Z',
-          user: {
-            user_id: 'usr-1',
-            username: null,
-            email: null,
-            display_name: 'Guest Learner',
-            is_guest: true,
-            preferred_language: 'python',
-            learner_level: 'beginner',
-            created_at: '2026-12-05T10:00:00Z',
-          },
-        });
-      }
-      if (url.endsWith('/api/v1/categories')) {
-        return okEnvelope([{ category_id: 'searching', name: 'Searching', description: 'Search algos', order_index: 1, icon: 'search', topic_count: 1, implemented_topic_count: 1 }]);
-      }
-      if (url.includes('/api/v1/topics?')) {
-        return okEnvelope([
-          {
-            topic_id: 'binary_search',
-            category_id: 'searching',
-            category_name: 'Searching',
-            title: 'Binary Search',
-            slug: 'binary-search',
-            summary: 'Locate a target by halving sorted search bounds.',
-            difficulty: 'beginner',
-            implementation_status: 'full',
-            is_featured: true,
-            featured_rank: 1,
-            capabilities: { lesson: true, simulator: true, visualization: true, practice_problems: true, assessment: true, tutor: true, deterministic_verification: true },
-            complexity_time: 'O(log n)',
-            complexity_space: 'O(1)',
-            estimated_minutes: 20,
-            tags: ['searching'],
-            prerequisite_ids: [],
-            learning_objectives: ['Trace low, mid, high boundaries'],
-            lesson_count: 1,
-            problem_count: 1,
-          },
-        ]);
-      }
-      if (url.endsWith('/api/v1/users/me/progress')) {
-        return okEnvelope({ user_id: 'usr-1', topics_started: 0, topics_mastered: 0, total_sessions: 0, total_problems_solved: 0, total_assessments_completed: 0, topics: [] });
-      }
-      if (url.endsWith('/api/v1/users/me/recommendations')) return okEnvelope([]);
-      if (url.includes('/api/v1/sessions?')) return okEnvelope([]);
-      if (url.endsWith('/api/v1/code/languages')) return okEnvelope({ execution_mode: 'disabled', execution_available: false, languages: [] });
-      if (url.endsWith('/api/sessions')) return new Response(JSON.stringify(INITIAL_CHALLENGE), { status: 201 });
-      if (url.endsWith('/interact')) return new Response(JSON.stringify(REVEALED_CHALLENGE), { status: 200 });
-      if (url.endsWith('/reset')) return new Response(JSON.stringify(INITIAL_CHALLENGE), { status: 200 });
+      if (url.endsWith('/api/health')) return new Response(JSON.stringify(HEALTH_MOCK), { status: 200 });
+      if (url.endsWith('/api/modules')) return new Response(JSON.stringify(MODULES_MOCK), { status: 200 });
+      if (url.endsWith('/api/sessions')) return new Response(JSON.stringify(INITIAL_SESSION), { status: 201 });
+      if (url.endsWith('/interact')) return new Response(JSON.stringify(REVEALED_SESSION), { status: 200 });
+      if (url.endsWith('/reset')) return new Response(JSON.stringify(INITIAL_SESSION), { status: 200 });
+      if (url.endsWith('/api/sandbox/execute')) return new Response(JSON.stringify(sandboxResult), { status: 200 });
       return new Response('not found', { status: 404 });
     });
     vi.stubGlobal('fetch', fetchMock);
 
     render(<App />);
 
-    const startChallengeBtn = await screen.findByRole('button', { name: /Start Binary Search Challenge/i });
-    fireEvent.click(startChallengeBtn);
+    await waitFor(() => {
+      expect(screen.getByTestId('turn-counter')).toHaveTextContent('Turns: 0 / 3');
+    });
 
-    expect(await screen.findByRole('heading', { name: 'Binary Search Companion' })).toBeInTheDocument();
-    expect(screen.getByText(/target · 31/i)).toBeInTheDocument();
+    // No frontend test-case runner exists
+    expect(screen.queryByText(/Run Concept Card Test Cases/i)).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getAllByRole('button', { name: /Show Solution/i })[0]);
-    await waitFor(() => expect(screen.getByText('Getting Started')).toBeInTheDocument());
+    // Switch sandbox language & run code on server
+    const langSelect = screen.getByLabelText(/Select programming language/i);
+    fireEvent.change(langSelect, { target: { value: 'javascript' } });
+    fireEvent.click(screen.getByRole('button', { name: /Run Code/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/js-ready/i)).toBeInTheDocument();
+    });
+
+    // Trigger Show Solution & step through animation
+    fireEvent.click(screen.getByRole('button', { name: /Show Solution/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Understanding Level: Getting Started/i)).toBeInTheDocument();
+    });
     expect(screen.getByText(/Step 1 of 2/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Next iteration/i }));
+    expect(screen.getByText(/Step 2 of 2/i)).toBeInTheDocument();
 
+    // Start New Run resets state
     fireEvent.click(screen.getAllByRole('button', { name: /Start New Run/i })[0]);
-    await waitFor(() => expect(screen.queryByText('Getting Started')).not.toBeInTheDocument());
-
-    fireEvent.click(screen.getByRole('button', { name: 'Explore DSA' }));
-    expect(await screen.findByRole('heading', { name: 'Explore DSA' })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByTestId('turn-counter')).toHaveTextContent('Turns: 0 / 3');
+    });
+    expect(screen.queryByText(/Understanding Level:/i)).not.toBeInTheDocument();
   });
 });

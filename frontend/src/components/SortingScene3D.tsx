@@ -80,8 +80,7 @@ export default function SortingScene3D({ values, comparing, sortedFrom, onUnavai
     renderer.toneMappingExposure = 1.2;
     renderer.domElement.className = 'sorting-scene-canvas';
     renderer.domElement.setAttribute('role', 'img');
-    renderer.domElement.setAttribute('tabindex', '0');
-    renderer.domElement.setAttribute('aria-label', 'Interactive 3D sorting bars. Drag to orbit and scroll to zoom. Use the 2D view toggle for an accessible bar summary.');
+    renderer.domElement.setAttribute('aria-label', 'Interactive 3D sorting bars. Drag to orbit and scroll to zoom.');
     host.appendChild(renderer.domElement);
 
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -226,5 +225,5 @@ export default function SortingScene3D({ values, comparing, sortedFrom, onUnavai
     if (resetVersion && camera && controls) controls.reset();
   }, [resetVersion]);
 
-  return <div className="sorting-scene-wrap"><div className="sorting-scene-host" ref={hostRef} aria-busy={!ready}>{!ready && <span className="scene-loading">Preparing the 3D sorting scene</span>}</div>{ready && <span className="sorting-scene-hint" aria-hidden="true">Drag to orbit · scroll to zoom</span>}{ready && <button className="scene-reset-camera" type="button" onClick={() => setResetVersion((version) => version + 1)}><RotateCcw size={12} aria-hidden="true" /> Reset camera</button>}</div>;
+  return <div className="sorting-scene-wrap"><div className="sorting-scene-host" ref={hostRef} aria-busy={!ready}>{!ready && <span className="scene-loading">Preparing the 3D sorting scene</span>}</div>{ready && <span className="sorting-scene-hint">Drag to orbit · scroll to zoom</span>}{ready && <button className="scene-reset-camera" type="button" onClick={() => setResetVersion((version) => version + 1)}><RotateCcw size={12} /> Reset camera</button>}</div>;
 }

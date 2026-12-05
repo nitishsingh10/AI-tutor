@@ -75,9 +75,8 @@ export default function ArrayScene3D({ values, state, onUnavailable }: ArrayScen
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.35;
     renderer.domElement.className = 'array-scene-canvas';
-    renderer.domElement.setAttribute('aria-label', 'Interactive 3D array scene. Drag to orbit and scroll to zoom. Use the 2D view toggle for a plain text representation.');
+    renderer.domElement.setAttribute('aria-label', 'Interactive 3D array scene. Drag to orbit and scroll to zoom. A text alternative is available after the scene.');
     renderer.domElement.setAttribute('role', 'img');
-    renderer.domElement.setAttribute('tabindex', '0');
     host.appendChild(renderer.domElement);
 
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -351,10 +350,10 @@ export default function ArrayScene3D({ values, state, onUnavailable }: ArrayScen
   return (
     <div className="array-scene-wrap">
       <div className="array-scene-host" ref={hostRef} aria-busy={!ready}>
-        {!ready && <div className="array-scene-loading"><span className="status-dot" aria-hidden="true" /> Preparing the 3D trace</div>}
+        {!ready && <div className="array-scene-loading"><span className="status-dot" /> Preparing the 3D trace</div>}
       </div>
-      {ready && <div className="scene-controls-hint" aria-hidden="true">Drag to orbit · scroll to zoom</div>}
-      {ready && <button type="button" className="scene-reset-camera" onClick={() => setResetVersion((value) => value + 1)}><RotateCcw size={12} aria-hidden="true" /> Reset camera</button>}
+      {ready && <div className="scene-controls-hint">Drag to orbit · scroll to zoom</div>}
+      {ready && <button type="button" className="scene-reset-camera" onClick={() => setResetVersion((value) => value + 1)}><RotateCcw size={11} /> Reset camera</button>}
       <ol className="sr-only" aria-label="Array values and current pointer positions">
         {values.map((value, index) => {
           const isMid = state.mid === index;

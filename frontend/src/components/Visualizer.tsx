@@ -176,8 +176,6 @@ export function Visualizer({ spec }: VisualizerProps) {
       return (
         <div className="svg-stage">
           <svg viewBox="0 0 360 245" role="img" aria-label={spec.viz_type === 'graph_bfs' ? 'Breadth-first graph trace' : 'Tree traversal trace'}>
-            <title>{spec.viz_type === 'graph_bfs' ? 'Breadth-first graph trace' : 'Tree traversal trace'}</title>
-            <desc>{`Queue or stack: ${pending.join(', ') || 'empty'}. Visited: ${visited.join(', ') || 'none'}.`}</desc>
             {edges.map(([from, to], index) => {
               const a = byId.get(from);
               const b = byId.get(to);
@@ -246,7 +244,7 @@ export function Visualizer({ spec }: VisualizerProps) {
     <section ref={sceneRef} className={`panel visualizer-panel ${flatView ? 'is-flat' : ''}`} aria-label="Interactive algorithm visualizer">
       <div className="panel-header visualizer-header">
         <div className="visualizer-title-stack">
-          <div className="panel-icon"><Eye size={15} aria-hidden="true" /></div>
+          <div className="panel-icon"><Eye size={15} /></div>
           <div><h2>{spec.title}</h2><p>Scene follows the execution state returned for this lesson</p></div>
         </div>
         <div className="visualizer-state-badges">
@@ -257,7 +255,7 @@ export function Visualizer({ spec }: VisualizerProps) {
             <button type="button" className="viz-flat-button" aria-pressed={flatView} aria-label={flatView ? 'Use the 3D scene' : 'Use the flat 2D scene'} onClick={() => setFlatView((value) => !value)}>{flatView ? '3D view' : '2D view'}</button>
           )}
           {(spec.viz_type === 'binary_search' || spec.viz_type === 'array_pointers' || spec.viz_type === 'sorting') && !webglAvailable && <span className="badge">2D fallback</span>}
-          <button type="button" className="viz-flat-button" onClick={() => void toggleFullscreen()} aria-label={fullscreen ? 'Exit immersive view' : 'Open immersive view'}><Expand size={12} aria-hidden="true" /> {fullscreen ? 'Exit' : 'Expand'}</button>
+          <button type="button" className="viz-flat-button" onClick={() => void toggleFullscreen()} aria-label={fullscreen ? 'Exit immersive view' : 'Open immersive view'}><Expand size={12} /> {fullscreen ? 'Exit' : 'Expand'}</button>
         </div>
       </div>
       <div className="visualizer-body">
@@ -286,10 +284,10 @@ export function Visualizer({ spec }: VisualizerProps) {
             <input className="viz-scrubber" type="range" min={0} max={spec.steps.length - 1} value={boundedStep} aria-label="Execution trace position" onChange={(event) => { setPlaying(false); setStepIdx(Number(event.target.value)); }} />
             <div className="viz-controls">
               <div className="viz-control-group">
-                <button type="button" className="button button-quiet button-small" onClick={() => { setPlaying(false); setStepIdx(0); }} disabled={boundedStep === 0} aria-label="Reset trace to first step"><RotateCcw size={12} aria-hidden="true" /> Reset</button>
-                <button type="button" className="button button-quiet button-small" onClick={() => { setPlaying(false); setStepIdx((value) => Math.max(0, value - 1)); }} disabled={boundedStep === 0} aria-label="Previous iteration"><SkipBack size={12} aria-hidden="true" /> Prev</button>
-                <button type="button" className="button button-primary button-small" onClick={() => { if (boundedStep === spec.steps.length - 1) setStepIdx(0); setPlaying((value) => !value); }} aria-label={playing ? 'Pause animation' : 'Play animation'}>{playing ? <><Pause size={12} aria-hidden="true" /> Pause</> : <><Play size={12} aria-hidden="true" /> Play trace</>}</button>
-                <button type="button" className="button button-quiet button-small" onClick={() => { setPlaying(false); setStepIdx((value) => Math.min(spec.steps.length - 1, value + 1)); }} disabled={boundedStep >= spec.steps.length - 1} aria-label="Next iteration">Next <SkipForward size={12} aria-hidden="true" /></button>
+                <button type="button" className="button button-quiet button-small" onClick={() => { setPlaying(false); setStepIdx(0); }} disabled={boundedStep === 0} aria-label="Reset trace to first step"><RotateCcw size={12} /> Reset</button>
+                <button type="button" className="button button-quiet button-small" onClick={() => { setPlaying(false); setStepIdx((value) => Math.max(0, value - 1)); }} disabled={boundedStep === 0} aria-label="Previous iteration"><SkipBack size={12} /> Prev</button>
+                <button type="button" className="button button-primary button-small" onClick={() => { if (boundedStep === spec.steps.length - 1) setStepIdx(0); setPlaying((value) => !value); }} aria-label={playing ? 'Pause animation' : 'Play animation'}>{playing ? <><Pause size={12} /> Pause</> : <><Play size={12} /> Play trace</>}</button>
+                <button type="button" className="button button-quiet button-small" onClick={() => { setPlaying(false); setStepIdx((value) => Math.min(spec.steps.length - 1, value + 1)); }} disabled={boundedStep >= spec.steps.length - 1} aria-label="Next iteration">Next <SkipForward size={12} /></button>
                 <span className="viz-step-count">Step {boundedStep + 1} of {spec.steps.length}</span>
               </div>
               <div className="viz-control-group">
@@ -318,5 +316,5 @@ function getStateValues(spec: VisualizationSpec, state: TraceState): Array<[stri
 }
 
 function EmptyScene() {
-  return <div className="viz-empty"><Eye size={18} aria-hidden="true" /><span>Scene data will appear when it’s supplied with the execution trace.</span></div>;
+  return <div className="viz-empty"><Eye size={18} /><span>Scene data will appear when it’s supplied with the execution trace.</span></div>;
 }

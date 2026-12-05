@@ -48,27 +48,26 @@ export function SandboxPanel({ moduleId, starterCode }: SandboxPanelProps) {
   return (
     <section className="panel sandbox-panel" aria-label="Protected server code sandbox">
       <div className="panel-header">
-        <h3 className="sandbox-heading"><Terminal size={16} aria-hidden="true" /> Code sandbox <span className="badge badge-cyan"><ShieldCheck size={11} aria-hidden="true" /> Server execution</span></h3>
+        <h2 className="sandbox-heading"><Terminal size={16} /> Code sandbox <span className="badge badge-cyan"><ShieldCheck size={11} /> Server execution</span></h2>
         <div className="sandbox-actions">
           <label htmlFor="sandbox-lang-select" className="sandbox-lang-label">Language</label>
-          <select id="sandbox-lang-select" value={language} onChange={(event) => setLanguage(event.target.value as SupportedLanguage)}>
+          <select id="sandbox-lang-select" aria-label="Select programming language" value={language} onChange={(event) => setLanguage(event.target.value as SupportedLanguage)}>
             {LANGUAGES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
           </select>
           <button type="button" className="button button-quiet button-small" onClick={() => { setCode(starterCode?.[language] ?? STARTER_TEMPLATES[language]); setResult(null); setError(null); }}>
-            <RotateCcw size={12} aria-hidden="true" /> Reset
+            <RotateCcw size={12} /> Reset
           </button>
           <button type="button" className="button button-primary button-small" onClick={() => void handleRun()} disabled={running}>
-            <Play size={12} aria-hidden="true" /> {running ? 'Running…' : 'Run code'}
+            <Play size={12} /> {running ? 'Running…' : 'Run code'}
           </button>
         </div>
       </div>
       <div className="panel-body sandbox-body">
-        <label className="sr-only" htmlFor="challenge-sandbox-code">Sandbox code editor</label>
-        <textarea id="challenge-sandbox-code" className="sandbox-editor" value={code} onChange={(event) => setCode(event.target.value)} spellCheck={false} />
+        <textarea className="sandbox-editor" aria-label="Sandbox code editor" value={code} onChange={(event) => setCode(event.target.value)} spellCheck={false} />
         <label className="stdin-field" htmlFor="sandbox-stdin">Standard input (optional)<input id="sandbox-stdin" type="text" value={stdinText} onChange={(event) => setStdinText(event.target.value)} placeholder="Input passed to the program" /></label>
         {error && <div className="error-box" role="alert">{error}</div>}
         {result && (
-          <div className="sandbox-output" role="region" aria-label="Sandbox execution output" tabIndex={0}>
+          <div className="sandbox-output" aria-label="Sandbox execution output">
             <div className="output-meta">
               <span>Status: <strong className={result.accepted ? 'output-success' : result.blocked_reason ? 'output-blocked' : 'output-error'}>{result.blocked_reason ? 'Blocked by safety checks' : result.timed_out ? 'Timed out' : result.accepted ? 'Success' : `Error · exit ${result.exit_code}`}</strong></span>
               <span>{result.execution_time_ms} ms</span>
