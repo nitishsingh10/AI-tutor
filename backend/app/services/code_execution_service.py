@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import json
+import os
 import re
 import resource
 import shutil
@@ -37,6 +38,58 @@ _JS_BYPASS_RE = re.compile(r"\b(globalThis|global|import\s*\(|Proxy|Reflect)\b")
 
 def _safe_env() -> dict[str, str]:
     return {"PATH": "/usr/local/bin:/usr/bin:/bin", "LANG": "C.UTF-8"}
+
+
+_DOCKER_SANDBOX_RUNNER = """
+import json, pathlib, subprocess, sys
+payload = json.loads(sys.stdin.read())
+work = pathlib.Path("/tmp/work")
+work.mkdir(parents=True, exist_ok=True)
+lang = payload["language"]
+code = payload["code"]
+stdin_data = payload["stdin"]
+timeout_s = float(payload["timeout"])
+safe_env = {"PATH": "/usr/local/bin:/usr/bin:/bin", "LANG": "C.UTF-8", "HOME": "/tmp/work"}
+if lang == "python":
+    src = work / "main.py"
+    src.write_text(code, encoding="utf-8")
+    run_cmd = ["python3", "-I", str(src)]
+elif lang == "javascript":
+    src = work / "main.js"
+    src.write_text(code, encoding="utf-8")
+    run_cmd = ["node", "--max-old-space-size=64", str(src)]
+elif lang == "cpp":
+    src = work / "main.cpp"
+    exe = work / "a.out"
+    src.write_text(code, encoding="utf-8")
+    comp = subprocess.run(["g++", "-std=c++17", "-O2", str(src), "-o", str(exe)], cwd=str(work), env=safe_env, capture_output=True, text=True, timeout=10.0)
+    if comp.returncode != 0:
+        print(json.dumps({"phase": "compile", "rc": comp.returncode, "stdout": comp.stdout, "stderr": comp.stderr, "timed_out": False}))
+        sys.exit(0)
+    run_cmd = [str(exe)]
+else:
+    src = work / "Main.java"
+    src.write_text(code, encoding="utf-8")
+    comp = subprocess.run(["javac", "-d", str(work), str(src)], cwd=str(work), env=safe_env, capture_output=True, text=True, timeout=10.0)
+    if comp.returncode != 0:
+        print(json.dumps({"phase": "compile", "rc": comp.returncode, "stdout": comp.stdout, "stderr": comp.stderr, "timed_out": False}))
+        sys.exit(0)
+    run_cmd = ["java", "-Xmx128m", "-cp", str(work), "Main"]
+try:
+    proc = subprocess.run(run_cmd, cwd=str(work), env=safe_env, input=stdin_data, capture_output=True, text=True, timeout=timeout_s)
+    print(json.dumps({"phase": "run", "rc": proc.returncode, "stdout": proc.stdout, "stderr": proc.stderr, "timed_out": False}))
+except subprocess.TimeoutExpired:
+    print(json.dumps({"phase": "run", "rc": 124, "stdout": "", "stderr": "Execution timed out.", "timed_out": True}))
+""".strip()
+
+
+def _docker_cli_env() -> dict[str, str]:
+    env = _safe_env()
+    for key in ("DOCKER_HOST", "DOCKER_TLS_VERIFY", "DOCKER_CERT_PATH"):
+        val = os.environ.get(key)
+        if val:
+            env[key] = val
+    return env
 
 
 def _apply_strict_limits() -> None:
@@ -393,38 +446,146 @@ class CodeExecutionService:
                 isolation_level="docker",
                 blocked_reason="Docker daemon/CLI not available on host.",
             )
-        with tempfile.TemporaryDirectory() as tmpdir:
-            tmp = Path(tmpdir)
-            ext = {"python": "main.py", "javascript": "main.js", "cpp": "main.cpp", "java": "Main.java"}[language]
-            (tmp / ext).write_text(code, encoding="utf-8")
-            cmd_inside = {
-                "python": "python3 -I /workspace/main.py",
-                "javascript": "node --permission /workspace/main.js",
-                "cpp": "g++ -std=c++17 -O2 /workspace/main.cpp -o /tmp/a.out && /tmp/a.out",
-                "java": "javac -d /tmp /workspace/Main.java && java -Xmx128m -cp /tmp Main",
-            }[language]
-            cmd = [
-                docker_bin,
-                "run",
-                "--rm",
-                "-i",
-                "--network=none",
-                "--read-only",
-                "--cap-drop=ALL",
-                "--security-opt=no-new-privileges",
-                "--pids-limit=32",
-                "--memory=128m",
-                "--cpus=0.5",
-                "--tmpfs",
-                "/tmp:rw,noexec,nosuid,size=16m",
-                "-v",
-                f"{tmp}:/workspace:ro",
-                self._docker_image,
-                "sh",
-                "-c",
-                cmd_inside,
-            ]
-            return self._exec_subprocess(cmd, cwd=tmp, stdin_data=stdin_data, language=language, isolation="docker")
+        payload = json.dumps(
+            {
+                "language": language,
+                "code": code,
+                "stdin": stdin_data,
+                "timeout": self._timeout,
+            }
+        )
+        cmd = [
+            docker_bin,
+            "run",
+            "--rm",
+            "-i",
+            "--network=none",
+            "--read-only",
+            "--cap-drop=ALL",
+            "--security-opt=no-new-privileges",
+            "--pids-limit=64",
+            "--memory=256m",
+            "--cpus=0.5",
+            "--tmpfs",
+            "/tmp:rw,exec,nosuid,nodev,size=32m",
+            self._docker_image,
+            "python3",
+            "-I",
+            "-c",
+            _DOCKER_SANDBOX_RUNNER,
+        ]
+        start = time.monotonic()
+        try:
+            proc = subprocess.run(
+                cmd,
+                env=_docker_cli_env(),
+                input=payload,
+                capture_output=True,
+                text=True,
+                timeout=max(self._timeout + 12.0, 16.0),
+                check=False,
+            )
+        except subprocess.TimeoutExpired:
+            elapsed = int((time.monotonic() - start) * 1000)
+            return CodeExecutionResponse(
+                language=language,
+                status="time_limit_exceeded",
+                accepted=False,
+                isolation_level="docker",
+                stderr="Execution timed out.",
+                execution_time_ms=elapsed,
+                timed_out=True,
+            )
+
+        elapsed = int((time.monotonic() - start) * 1000)
+        if proc.returncode != 0 and not proc.stdout.strip():
+            err_msg = _truncate(proc.stderr.strip()) or "Docker sandbox container failed to start."
+            if proc.returncode == 137 or "OOM" in err_msg:
+                return CodeExecutionResponse(
+                    language=language,
+                    status="memory_limit_exceeded",
+                    accepted=False,
+                    isolation_level="docker",
+                    stderr=err_msg,
+                    exit_code=proc.returncode,
+                    execution_time_ms=elapsed,
+                )
+            return CodeExecutionResponse(
+                language=language,
+                status="execution_unavailable",
+                accepted=False,
+                isolation_level="docker",
+                blocked_reason=err_msg,
+                stderr=err_msg,
+                exit_code=proc.returncode,
+                execution_time_ms=elapsed,
+            )
+
+        try:
+            res = json.loads(proc.stdout.strip().splitlines()[-1])
+        except (IndexError, ValueError, TypeError):
+            return CodeExecutionResponse(
+                language=language,
+                status="runtime_error" if proc.returncode != 0 else "completed",
+                accepted=(proc.returncode == 0),
+                isolation_level="docker",
+                stdout=_truncate(proc.stdout),
+                stderr=_truncate(proc.stderr),
+                exit_code=proc.returncode,
+                execution_time_ms=elapsed,
+            )
+
+        phase = res.get("phase")
+        rc = int(res.get("rc", 1))
+        stdout_text = _truncate(str(res.get("stdout", "")))
+        stderr_text = _truncate(str(res.get("stderr", "")))
+        timed_out = bool(res.get("timed_out", False))
+
+        if phase == "compile" and rc != 0:
+            return CodeExecutionResponse(
+                language=language,
+                status="compilation_error",
+                accepted=False,
+                isolation_level="docker",
+                stdout=stdout_text,
+                stderr=stderr_text or "Compilation failed.",
+                exit_code=rc,
+                execution_time_ms=elapsed,
+            )
+        if timed_out or rc == -signal.SIGXCPU:
+            return CodeExecutionResponse(
+                language=language,
+                status="time_limit_exceeded",
+                accepted=False,
+                isolation_level="docker",
+                stdout=stdout_text,
+                stderr="Execution timed out.",
+                exit_code=rc,
+                execution_time_ms=elapsed,
+                timed_out=True,
+            )
+        if rc == 137 or "MemoryError" in stderr_text or "OutOfMemoryError" in stderr_text or "bad_alloc" in stderr_text:
+            return CodeExecutionResponse(
+                language=language,
+                status="memory_limit_exceeded",
+                accepted=False,
+                isolation_level="docker",
+                stdout=stdout_text,
+                stderr=stderr_text,
+                exit_code=rc,
+                execution_time_ms=elapsed,
+            )
+
+        return CodeExecutionResponse(
+            language=language,
+            status="completed" if rc == 0 else "runtime_error",
+            accepted=(rc == 0),
+            isolation_level="docker",
+            stdout=stdout_text,
+            stderr=stderr_text,
+            exit_code=rc,
+            execution_time_ms=elapsed,
+        )
 
     def _run_local_restricted(
         self,

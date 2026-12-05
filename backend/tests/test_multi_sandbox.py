@@ -92,3 +92,48 @@ def test_sandbox_execute_http_endpoint():
     data = r.json()
     assert data["accepted"] is True
     assert data["stdout"].strip() == "hello DSA"
+
+
+def test_docker_execution_mode_passes_docker_host_strips_secrets_and_parses_results(monkeypatch):
+    import json
+    from types import SimpleNamespace
+
+    from app.services.code_execution_service import CodeExecutionService
+
+    calls = []
+
+    def fake_which(name: str):
+        return "/usr/bin/docker" if name == "docker" else None
+
+    def fake_run(cmd, *, env=None, input=None, **_kwargs):
+        calls.append({"cmd": cmd, "env": env, "input": json.loads(input)})
+        lang = json.loads(input)["language"]
+        if lang == "cpp":
+            out = json.dumps({"phase": "compile", "rc": 1, "stdout": "", "stderr": "error: expected ';'", "timed_out": False})
+        else:
+            out = json.dumps({"phase": "run", "rc": 0, "stdout": "ok\n", "stderr": "", "timed_out": False})
+        return SimpleNamespace(returncode=0, stdout=out + "\n", stderr="")
+
+    monkeypatch.setenv("DOCKER_HOST", "tcp://sandbox-dind:2375")
+    monkeypatch.setenv("GEMINI_API_KEY", "AIzaSySecretDoNotLeak12345")
+    monkeypatch.setattr("app.services.code_execution_service.shutil.which", fake_which)
+    monkeypatch.setattr("app.services.code_execution_service.subprocess.run", fake_run)
+
+    svc = CodeExecutionService(mode="docker", docker_image="ai-tutor-sandbox:latest")
+    assert svc.is_available() is True
+    assert svc.list_languages().execution_available is True
+
+    ok = svc.run_code(language="python", code="print('ok')")
+    assert ok.accepted is True
+    assert ok.isolation_level == "docker"
+    assert ok.stdout == "ok\n"
+    assert calls[0]["env"]["DOCKER_HOST"] == "tcp://sandbox-dind:2375"
+    assert "GEMINI_API_KEY" not in calls[0]["env"]
+    assert "--network=none" in calls[0]["cmd"]
+    assert "--read-only" in calls[0]["cmd"]
+    assert "--cap-drop=ALL" in calls[0]["cmd"]
+
+    ce = svc.run_code(language="cpp", code="int main() { return 0 }")
+    assert ce.accepted is False
+    assert ce.status == "compilation_error"
+    assert "expected" in ce.stderr
