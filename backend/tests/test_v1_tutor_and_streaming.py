@@ -158,3 +158,86 @@ def test_rate_limiting_enforced_on_ai_endpoints(tmp_path):
     limited = client.post(f"/api/v1/sessions/{sid}/messages", headers=headers, json={"content": "msg 3"})
     assert limited.status_code == 429
     assert limited.json()["error"]["code"] == "RATE_LIMIT_EXCEEDED"
+
+
+def test_topic_only_guard_and_three_turn_lifecycle_with_reset(tmp_path):
+    app = make_v1_app(tmp_path, ai_provider="mock")
+    client = TestClient(app)
+    _, headers = auth_guest(client)
+
+    sess = client.post(
+        "/api/v1/sessions",
+        headers=headers,
+        json={"topic_id": "binary_search", "learning_mode": "guided"},
+    ).json()["data"]
+    sid = sess["session_id"]
+    assert sess["max_turns"] == 3
+    assert sess["turns_used"] == 0
+
+    # Turn 1: Unrelated non-DSA question must be refused without answering
+    off1 = client.post(
+        f"/api/v1/sessions/{sid}/messages",
+        headers=headers,
+        json={"content": "What is the weather forecast and give me a pizza recipe?"},
+    )
+    assert off1.status_code == 200
+    d1 = off1.json()["data"]
+    assert d1["pedagogical_intent"] == "redirect"
+    assert "binary search" in d1["content"].lower()
+    assert "pizza" not in d1["content"].lower()
+
+    # Turn 2: Unrelated DSA topic without comparing to current topic is also refused
+    with client.stream(
+        "POST",
+        f"/api/v1/sessions/{sid}/messages/stream",
+        headers=headers,
+        json={"content": "Explain Dijkstra's shortest path algorithm"},
+    ) as stream_res:
+        events = _parse_sse("".join(stream_res.iter_text()))
+    assert events[-1][0] == "message_complete"
+    assert events[-1][1]["tutor_message"]["pedagogical_intent"] == "redirect"
+
+    # Turn 3: Final valid Binary Search question completes the 3-turn run
+    t3 = client.post(
+        f"/api/v1/sessions/{sid}/messages",
+        headers=headers,
+        json={"content": "Why do we set low = mid + 1 instead of low = mid?"},
+    )
+    assert t3.status_code == 200
+
+    state = client.get(f"/api/v1/sessions/{sid}", headers=headers).json()["data"]
+    assert state["turns_used"] == 3
+    assert state["status"] == "completed"
+    assert state["summary"]["turns_used"] == 3
+
+    # Turn 4 blocked in both REST and SSE
+    blocked_rest = client.post(
+        f"/api/v1/sessions/{sid}/messages",
+        headers=headers,
+        json={"content": "One more question after 3 turns"},
+    )
+    assert blocked_rest.status_code == 409
+    assert blocked_rest.json()["error"]["code"] == "SESSION_COMPLETED"
+
+    blocked_sse = client.post(
+        f"/api/v1/sessions/{sid}/messages/stream",
+        headers=headers,
+        json={"content": "Turn 4 via stream"},
+    )
+    assert blocked_sse.status_code == 409
+
+    # Reset allows starting a fresh 3-turn run
+    reset = client.post(f"/api/v1/sessions/{sid}/reset", headers=headers)
+    assert reset.status_code == 200
+    reset_data = reset.json()["data"]
+    assert reset_data["turns_used"] == 0
+    assert reset_data["hints_used"] == 0
+    assert reset_data["status"] == "active"
+
+    fresh_t1 = client.post(
+        f"/api/v1/sessions/{sid}/messages",
+        headers=headers,
+        json={"content": "Compare Binary Search vs Linear Search"},
+    )
+    assert fresh_t1.status_code == 200
+    assert fresh_t1.json()["data"]["pedagogical_intent"] != "redirect"

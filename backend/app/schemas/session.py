@@ -59,6 +59,7 @@ class SessionResponse(BaseModel):
     learning_mode: LearningMode
     status: SessionStatus
     turns_used: int
+    max_turns: int = 3
     hints_used: int
     message_count: int
     lessons_started: list[str] = Field(default_factory=list)

@@ -82,4 +82,59 @@ describe('TutorPanel', () => {
     fireEvent.change(screen.getByLabelText('Tutoring mode'), { target: { value: 'debugging' } });
     expect(setSelectedMode).toHaveBeenCalledWith('debugging');
   });
+
+  it('tracks the 3-turn counter and locks input with Start new run after Turn 3', () => {
+    const onResetRun = vi.fn();
+    const { rerender } = render(
+      <TutorPanel
+        session={{ ...BASE_SESSION, turns_used: 2, max_turns: 3, status: 'active' }}
+        topic={null}
+        messages={[]}
+        streamingText=""
+        chatInput="Why pick the smallest unvisited vertex?"
+        setChatInput={vi.fn()}
+        selectedMode="teaching"
+        setSelectedMode={vi.fn()}
+        busy={false}
+        onSubmit={vi.fn((e) => e.preventDefault())}
+        onResetRun={onResetRun}
+      />,
+    );
+
+    expect(screen.getByLabelText('Tutor turns used: 2 of 3')).toHaveTextContent('Turns 2/3');
+    expect(screen.getByLabelText(/Your question/i)).not.toBeDisabled();
+    expect(screen.queryByRole('button', { name: /start new run/i })).not.toBeInTheDocument();
+
+    rerender(
+      <TutorPanel
+        session={{
+          ...BASE_SESSION,
+          turns_used: 3,
+          max_turns: 3,
+          status: 'completed',
+          summary: { next_step: 'Practise invariants on the simulation trace.' },
+        }}
+        topic={null}
+        messages={[]}
+        streamingText=""
+        chatInput=""
+        setChatInput={vi.fn()}
+        selectedMode="teaching"
+        setSelectedMode={vi.fn()}
+        busy={false}
+        onSubmit={vi.fn((e) => e.preventDefault())}
+        onResetRun={onResetRun}
+      />,
+    );
+
+    expect(screen.getByLabelText('Tutor turns used: 3 of 3')).toHaveTextContent('Complete · 3/3');
+    expect(screen.getByText('3-turn tutor run complete')).toBeInTheDocument();
+    expect(screen.getByText('Practise invariants on the simulation trace.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Tutoring mode')).toBeDisabled();
+    expect(screen.getByLabelText(/Your question/i)).toBeDisabled();
+    expect(screen.getByRole('button', { name: /send to tutor/i })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: /start new run/i }));
+    expect(onResetRun).toHaveBeenCalledTimes(1);
+  });
 });

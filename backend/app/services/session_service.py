@@ -182,6 +182,71 @@ class SessionService:
         db.commit()
         return {"deleted_session_id": session_id}
 
+    def reset_session(
+        self,
+        db: Session,
+        *,
+        user_id: str,
+        session_id: str,
+    ) -> SessionResponse:
+        """Reset an AI tutoring run back to Turn 0 of 3 while preserving the workspace topic."""
+        session = self.get_owned_session_model(db, user_id=user_id, session_id=session_id)
+        now = datetime.now(UTC)
+        session.status = SessionStatus.ACTIVE.value
+        session.turns_used = 0
+        session.hints_used = 0
+        session.completed_at = None
+        session.summary = None
+        session.updated_at = now
+
+        # Clear prior run conversation messages and re-seed fresh welcome message
+        prior_msgs = db.scalars(
+            select(MessageModel).where(MessageModel.session_id == session_id)
+        ).all()
+        for row in prior_msgs:
+            db.delete(row)
+        db.flush()
+
+        topic = db.get(TopicModel, session.topic_id) if session.topic_id else None
+        topic_title = (
+            topic.title
+            if topic is not None
+            else (session.custom_topic or "Custom DSA Problem")
+        )
+        req_stub = CreateSessionV1Request(
+            topic_id=session.topic_id,
+            custom_topic=session.custom_topic,
+            custom_question=session.custom_question,
+            language=session.language,  # type: ignore[arg-type]
+            learner_level=LearnerLevel(session.learner_level),
+            learning_mode=LearningMode(session.learning_mode),
+            current_lesson_id=session.current_lesson_id,
+        )
+        welcome = self._build_welcome_message(
+            topic=topic, req=req_stub, lesson_id=session.current_lesson_id
+        )
+        db.add(
+            MessageModel(
+                id=f"msg_{uuid.uuid4().hex[:12]}",
+                session_id=session.id,
+                role="tutor",
+                content=welcome,
+                mode=session.learning_mode,
+                pedagogical_intent="explain",
+                identified_concepts=[topic_title],
+                suggested_actions=[],
+                references={
+                    "topic_id": session.topic_id,
+                    "lesson_ids": [session.current_lesson_id] if session.current_lesson_id else [],
+                    "problem_ids": [],
+                    "simulation_algorithm_id": session.topic_id if (topic and (topic.capabilities or {}).get("simulator")) else None,
+                },
+            )
+        )
+        db.commit()
+        db.refresh(session)
+        return self.to_response(db, session)
+
     def complete_session(
         self,
         db: Session,
@@ -270,6 +335,7 @@ class SessionService:
             learning_mode=LearningMode(session.learning_mode),
             status=SessionStatus(session.status),
             turns_used=session.turns_used,
+            max_turns=3,
             hints_used=session.hints_used,
             message_count=msg_count,
             lessons_started=list(session.lessons_started or []),

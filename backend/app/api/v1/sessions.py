@@ -155,3 +155,22 @@ async def complete_session(
 ) -> ApiResponse[SessionResponse]:
     svc = request.app.state.session_service
     return ok_response(request, svc.complete_session(db, user_id=user.id, session_id=session_id))
+
+
+@router.post(
+    "/{session_id}/reset",
+    response_model=ApiResponse[SessionResponse],
+    responses={
+        401: {"model": ApiErrorResponse},
+        403: {"model": ApiErrorResponse},
+        404: {"model": ApiErrorResponse},
+    },
+)
+async def reset_session(
+    session_id: str,
+    request: Request,
+    user: CurrentUser,
+    db: DbSession,
+) -> ApiResponse[SessionResponse]:
+    svc = request.app.state.session_service
+    return ok_response(request, svc.reset_session(db, user_id=user.id, session_id=session_id))

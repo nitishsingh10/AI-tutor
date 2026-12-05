@@ -95,6 +95,10 @@ export function completeSession(sessionId: string) {
   return request<LearningSession>(`/sessions/${encodeURIComponent(sessionId)}/complete`, { method: 'POST' });
 }
 
+export function resetSession(sessionId: string) {
+  return request<LearningSession>(`/sessions/${encodeURIComponent(sessionId)}/reset`, { method: 'POST' });
+}
+
 export function createSimulation(topicId: string, sessionId: string, inputData: Record<string, unknown>) {
   return request<SimulationTrace>('/simulations', {
     method: 'POST', body: JSON.stringify({ topic_id: topicId, session_id: sessionId, input_data: inputData }),

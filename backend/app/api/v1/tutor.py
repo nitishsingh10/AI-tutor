@@ -85,14 +85,15 @@ async def stream_tutor_message(
     _: RateLimitAI,
 ) -> StreamingResponse:
     session_svc = request.app.state.session_service
+    tutor_svc = request.app.state.tutor_service
     session = session_svc.get_owned_session_model(db, user_id=user.id, session_id=session_id)
-    if session.status == SessionStatus.COMPLETED.value:
+    if (
+        session.status == SessionStatus.COMPLETED.value or session.turns_used >= 3
+    ) and not tutor_svc.has_idempotent_reply(db, session_id=session_id, request_id=req.request_id):
         raise ConflictError(
-            "Session is already completed. Create a new session to continue tutoring.",
+            "Maximum 3 tutor turns reached for this run. Start a new run to continue.",
             code="SESSION_COMPLETED",
         )
-
-    tutor_svc = request.app.state.tutor_service
 
     async def event_generator():
         async for chunk in tutor_svc.stream_message(

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bot, Maximize2, Minimize2, Send, UserRound } from 'lucide-react';
+import { Bot, Maximize2, Minimize2, RotateCcw, Send, UserRound } from 'lucide-react';
 import MarkdownContent from './MarkdownContent';
 import type { LearningMode, LearningSession, TopicDetail, TutorMessage } from '../types-v1';
 
@@ -27,6 +27,7 @@ interface TutorPanelProps {
   setSelectedMode: (mode: LearningMode) => void;
   busy: boolean;
   onSubmit: (event: React.FormEvent<HTMLFormElement>) => void;
+  onResetRun?: () => void;
 }
 
 export default function TutorPanel({
@@ -40,6 +41,7 @@ export default function TutorPanel({
   setSelectedMode,
   busy,
   onSubmit,
+  onResetRun,
 }: TutorPanelProps) {
   const [fullscreen, setFullscreen] = useState(false);
   const feedRef = useRef<HTMLDivElement | null>(null);
@@ -71,6 +73,14 @@ export default function TutorPanel({
   }, [messages.length, streamingText, fullscreen]);
 
   const titleLabel = topic?.title ?? session.custom_topic ?? session.topic_title;
+  const maxTurns = session.max_turns ?? 3;
+  const turnsUsed = Math.min(session.turns_used, maxTurns);
+  const turnsRemaining = Math.max(0, maxTurns - turnsUsed);
+  const turnLimitReached = session.status === 'completed' || turnsUsed >= maxTurns;
+  const nextStepSummary =
+    typeof session.summary?.next_step === 'string' && session.summary.next_step.trim()
+      ? session.summary.next_step.trim()
+      : null;
 
   return (
     <section
@@ -86,8 +96,10 @@ export default function TutorPanel({
             <h2>Think it through</h2>
             <span>
               {fullscreen
-                ? `${titleLabel} · Press Esc to exit full screen`
-                : 'Ask the tutor about this step'}
+                ? `${titleLabel} · ${turnsUsed}/${maxTurns} turns · Press Esc to exit full screen`
+                : turnLimitReached
+                  ? `${maxTurns}-turn run complete · Start a new run to keep practising`
+                  : `${turnsRemaining} turn${turnsRemaining === 1 ? '' : 's'} left · Stays focused on ${titleLabel}`}
             </span>
           </div>
         </div>
@@ -99,7 +111,7 @@ export default function TutorPanel({
               aria-label="Tutoring mode"
               value={selectedMode}
               onChange={(event) => setSelectedMode(event.target.value as LearningMode)}
-              disabled={busy || session.status === 'completed'}
+              disabled={busy || turnLimitReached}
             >
               {LEARNING_MODES.map((m) => (
                 <option key={m.value} value={m.value}>
@@ -108,8 +120,12 @@ export default function TutorPanel({
               ))}
             </select>
           </label>
-          <span className="status-pill live">
-            <span className="status-dot" /> Tutor ready
+          <span
+            className={`status-pill ${turnLimitReached ? 'done' : 'live'}`}
+            aria-label={`Tutor turns used: ${turnsUsed} of ${maxTurns}`}
+          >
+            <span className="status-dot" />{' '}
+            {turnLimitReached ? `Complete · ${turnsUsed}/${maxTurns}` : `Turns ${turnsUsed}/${maxTurns}`}
           </span>
           <button
             type="button"
@@ -193,6 +209,28 @@ export default function TutorPanel({
           )}
         </div>
 
+        {turnLimitReached && (
+          <div className="tutor-run-banner" role="status">
+            <div className="tutor-run-banner-copy">
+              <strong>{maxTurns}-turn tutor run complete</strong>
+              <span>
+                {nextStepSummary ??
+                  `Review your takeaways on ${titleLabel}, or start a fresh ${maxTurns}-turn run.`}
+              </span>
+            </div>
+            {onResetRun && (
+              <button
+                type="button"
+                className="button button-primary button-small"
+                onClick={onResetRun}
+                disabled={busy}
+              >
+                <RotateCcw size={14} /> Start new run
+              </button>
+            )}
+          </div>
+        )}
+
         <form className="composer" onSubmit={onSubmit}>
           <label htmlFor="tutor-message">
             Your question <span>Enter to send · Shift+Enter for newline</span>
@@ -205,21 +243,29 @@ export default function TutorPanel({
             onKeyDown={(event) => {
               if (event.key === 'Enter' && (!event.shiftKey || event.metaKey || event.ctrlKey)) {
                 event.preventDefault();
-                if (!busy && chatInput.trim() && session.status !== 'completed') {
+                if (!busy && chatInput.trim() && !turnLimitReached) {
                   event.currentTarget.form?.requestSubmit();
                 }
               }
             }}
             rows={fullscreen ? 4 : 3}
-            placeholder="Why does this comparison eliminate half the range?"
-            disabled={busy || session.status === 'completed'}
+            placeholder={
+              turnLimitReached
+                ? `This ${maxTurns}-turn run is complete. Start a new run to ask more questions.`
+                : `Ask strictly about ${titleLabel} (unrelated topics are redirected).`
+            }
+            disabled={busy || turnLimitReached}
           />
           <div className="composer-footer">
-            <span>Grounded in your current session</span>
+            <span>
+              {turnLimitReached
+                ? `${turnsUsed} / ${maxTurns} turns used in this run`
+                : `Topic-locked to ${titleLabel} · ${turnsRemaining} turn${turnsRemaining === 1 ? '' : 's'} remaining`}
+            </span>
             <button
               className="button button-primary"
               type="submit"
-              disabled={busy || !chatInput.trim() || session.status === 'completed'}
+              disabled={busy || !chatInput.trim() || turnLimitReached}
             >
               <Send size={14} /> {busy ? 'Thinking…' : 'Send to tutor'}
             </button>

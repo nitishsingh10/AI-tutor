@@ -6,9 +6,9 @@ import {
   Waypoints,
 } from 'lucide-react';
 import {
-  completeLesson, completeSession, createSession, createSimulation, getLesson, getMessages,
+  ApiError, completeLesson, completeSession, createSession, createSimulation, getLesson, getMessages,
   getProblem, getProgress, getRecommendations, getSession, getSimulation, getTopic, getTopicVisualization,
-  listCategories, listLessons, listProblems, listSessions, listTopics, loadIdentity,
+  listCategories, listLessons, listProblems, listSessions, listTopics, loadIdentity, resetSession,
   startLesson, stepSimulation, streamMessage, submitProblem,
 } from './api-v1';
 import SimulationStage from './components/SimulationStage';
@@ -221,7 +221,11 @@ function App() {
       onComplete: ({ user_message, tutor_message }) => {
         setMessages((previous) => [...previous, user_message, tutor_message]);
         setStreamingText('');
-        setSession((current) => current?.session_id === target.session_id ? { ...current, message_count: current.message_count + 2 } : current);
+        setSession((current) => current?.session_id === target.session_id ? {
+          ...current,
+          turns_used: Math.min(current.max_turns ?? 3, current.turns_used + 1),
+          message_count: current.message_count + 2,
+        } : current);
       },
       onError: (message) => setError(message),
     });
@@ -246,12 +250,21 @@ function App() {
 
   async function submitChat(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!session || !chatInput.trim() || busy) return;
+    if (!session || !chatInput.trim() || busy || session.status === 'completed' || session.turns_used >= (session.max_turns ?? 3)) return;
     const content = chatInput;
     setBusy(true); setChatInput('');
     try { await sendTutorMessage(session, content, tutorMode); }
-    catch (err) { setError(errorMessage(err)); setChatInput(content); }
-    finally { setBusy(false); }
+    catch (err) {
+      if (err instanceof ApiError && err.code === 'SESSION_COMPLETED') {
+        const fresh = await getSession(session.session_id).catch(() => null);
+        if (fresh) {
+          setSession(fresh);
+          setSessions((previous) => previous.map((item) => item.session_id === fresh.session_id ? fresh : item));
+        }
+      }
+      setError(errorMessage(err));
+      setChatInput(content);
+    } finally { setBusy(false); }
   }
 
   async function moveSimulation(direction: 'forward' | 'backward' | 'goto', stepIndex?: number) {
@@ -282,6 +295,21 @@ function App() {
       setSession(fresh); setSessions((previous) => previous.map((item) => item.session_id === fresh.session_id ? fresh : item));
       const progressData = await getProgress().catch(() => null); if (progressData) setProgress(progressData);
       setNotice('Session completed and saved to your learning history.');
+    } catch (err) { setError(errorMessage(err)); }
+    finally { setBusy(false); }
+  }
+
+  async function resetTutorRun() {
+    if (!session || busy) return;
+    setBusy(true); setError(''); setStreamingText('');
+    try {
+      const fresh = await resetSession(session.session_id);
+      const msgList = await getMessages(session.session_id);
+      setSession(fresh);
+      setMessages(msgList.messages);
+      setSessions((previous) => previous.map((item) => item.session_id === fresh.session_id ? fresh : item));
+      setChatInput('');
+      setNotice('Started a fresh 3-turn tutor run.');
     } catch (err) { setError(errorMessage(err)); }
     finally { setBusy(false); }
   }
@@ -370,7 +398,7 @@ function App() {
             session={session} topic={topic} lesson={lesson} messages={messages} simulation={simulation} problems={problems} problem={problem}
             busy={busy} streamingText={streamingText} chatInput={chatInput} setChatInput={setChatInput}
             tutorMode={tutorMode} setTutorMode={setTutorMode} onChat={submitChat}
-            onStep={moveSimulation} onLessonComplete={markLessonComplete} onFinish={finishSession} onOpenTopicList={() => navigate('explore')}
+            onStep={moveSimulation} onLessonComplete={markLessonComplete} onFinish={finishSession} onResetRun={resetTutorRun} onOpenTopicList={() => navigate('explore')}
             sceneUnavailable={sceneUnavailable} onSceneUnavailable={() => setSceneUnavailable(true)}
             languages={LANGUAGES} selectedLanguage={selectedLanguage} setSelectedLanguage={changeLanguage}
             code={code} setCode={setCode} onProblemSelect={selectProblem}
@@ -455,7 +483,7 @@ function WorkspacePage(props: {
   session: LearningSession | null; topic: TopicDetail | null; lesson: LessonDetail | null; messages: TutorMessage[]; simulation: SimulationTrace | null;
   problems: ProblemSummary[]; problem: ProblemDetail | null; busy: boolean; streamingText: string; chatInput: string;
   setChatInput: (value: string) => void; tutorMode: LearningMode; setTutorMode: (mode: LearningMode) => void; onChat: (event: React.FormEvent<HTMLFormElement>) => void;
-  onStep: (direction: 'forward' | 'backward' | 'goto', index?: number) => void; onLessonComplete: () => void; onFinish: () => void;
+  onStep: (direction: 'forward' | 'backward' | 'goto', index?: number) => void; onLessonComplete: () => void; onFinish: () => void; onResetRun: () => void;
   onOpenTopicList: () => void; sceneUnavailable: boolean; onSceneUnavailable: () => void; languages: ApiLanguage[];
   selectedLanguage: ApiLanguage; setSelectedLanguage: (value: ApiLanguage) => void; code: string; setCode: (value: string) => void;
   onProblemSelect: (id: string) => void; onSubmitProblem: () => void; submission: SubmissionResponse | null;
@@ -521,6 +549,7 @@ function WorkspacePage(props: {
             setSelectedMode={props.setTutorMode}
             busy={busy}
             onSubmit={props.onChat}
+            onResetRun={props.onResetRun}
           />
 
           {topic?.capabilities.practice_problems && <section className="practice-panel panel" id="code-section" ref={codeSectionRef}>

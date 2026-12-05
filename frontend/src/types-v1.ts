@@ -53,7 +53,7 @@ export interface LessonDetail extends LessonSummary {
 export interface LearningSession {
   session_id: string; user_id: string; topic_id: string | null; topic_title: string; custom_topic: string | null;
   custom_question: string | null; language: ApiLanguage; learner_level: LearnerLevel; current_lesson_id: string | null;
-  learning_mode: LearningMode; status: 'active' | 'completed'; turns_used: number; hints_used: number; message_count: number;
+  learning_mode: LearningMode; status: 'active' | 'completed'; turns_used: number; max_turns?: number; hints_used: number; message_count: number;
   lessons_started: string[]; lessons_completed: string[]; active_simulation_id: string | null;
   simulator_state: Record<string, unknown> | null; misconceptions_observed: string[]; progress_snapshot: Record<string, unknown>;
   summary: Record<string, unknown> | null; created_at: string; updated_at: string; completed_at: string | null;
