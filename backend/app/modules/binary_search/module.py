@@ -38,6 +38,9 @@ def _build_concept_card() -> ConceptCard:
     return ConceptCard(
         module_id="binary_search",
         title="Binary Search",
+        category="Searching",
+        difficulty="Beginner",
+        viz_type="binary_search",
         learning_objective=(
             "By the end of the learning interaction, the learner should be able to explain "
             "how Binary Search works on a sorted array, trace the changes to its search "
@@ -332,6 +335,65 @@ def _build_concept_card() -> ConceptCard:
             {"array": [], "target": 9, "expected": -1},
             {"array": [8], "target": 8, "expected": 0},
         ],
+        starter_code={
+            "python": (
+                "def binary_search(arr, target):\n"
+                "    low, high = 0, len(arr) - 1\n"
+                "    while low <= high:\n"
+                "        mid = (low + high) // 2\n"
+                "        if arr[mid] == target:\n"
+                "            return mid\n"
+                "        elif arr[mid] < target:\n"
+                "            low = mid + 1\n"
+                "        else:\n"
+                "            high = mid - 1\n"
+                "    return -1\n\n"
+                "print(binary_search([3, 8, 12, 17, 23, 31, 38, 42, 56], 31))\n"
+            ),
+            "javascript": (
+                "function binarySearch(arr, target) {\n"
+                "  let low = 0, high = arr.length - 1;\n"
+                "  while (low <= high) {\n"
+                "    const mid = Math.floor((low + high) / 2);\n"
+                "    if (arr[mid] === target) return mid;\n"
+                "    if (arr[mid] < target) low = mid + 1;\n"
+                "    else high = mid - 1;\n"
+                "  }\n"
+                "  return -1;\n"
+                "}\n"
+                "console.log(binarySearch([3, 8, 12, 17, 23, 31, 38, 42, 56], 31));\n"
+            ),
+            "cpp": (
+                "#include <iostream>\n#include <vector>\nusing namespace std;\n\n"
+                "int main() {\n"
+                "    vector<int> arr = {3, 8, 12, 17, 23, 31, 38, 42, 56};\n"
+                "    int target = 31, low = 0, high = (int)arr.size() - 1, ans = -1;\n"
+                "    while (low <= high) {\n"
+                "        int mid = low + (high - low) / 2;\n"
+                "        if (arr[mid] == target) { ans = mid; break; }\n"
+                "        if (arr[mid] < target) low = mid + 1;\n"
+                "        else high = mid - 1;\n"
+                "    }\n"
+                "    cout << ans << endl;\n"
+                "    return 0;\n"
+                "}\n"
+            ),
+            "java": (
+                "public class Main {\n"
+                "    public static void main(String[] args) {\n"
+                "        int[] arr = {3, 8, 12, 17, 23, 31, 38, 42, 56};\n"
+                "        int target = 31, low = 0, high = arr.length - 1, ans = -1;\n"
+                "        while (low <= high) {\n"
+                "            int mid = low + (high - low) / 2;\n"
+                "            if (arr[mid] == target) { ans = mid; break; }\n"
+                "            if (arr[mid] < target) low = mid + 1;\n"
+                "            else high = mid - 1;\n"
+                "        }\n"
+                "        System.out.println(ans);\n"
+                "    }\n"
+                "}\n"
+            ),
+        },
     )
 
 
@@ -362,11 +424,16 @@ class BinarySearchModule(LearningModule):
         return {
             "module_id": self.module_id,
             "title": self._card.title,
+            "category": self._card.category,
+            "difficulty": self._card.difficulty,
+            "viz_type": self._card.viz_type,
             "learning_objective": self._card.learning_objective,
             "prompt": self._card.practice_problem.prompt,
             "requirements": list(self._card.practice_problem.requirements),
+            "input_data": dict(self._card.practice_problem.input_data),
             "array": list(BINARY_SEARCH_ARRAY),
             "target": BINARY_SEARCH_TARGET,
             "core_rules": list(self._card.core_rules),
             "important_points": list(self._card.important_points),
+            "starter_code": dict(self._card.starter_code),
         }

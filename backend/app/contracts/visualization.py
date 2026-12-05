@@ -54,8 +54,9 @@ class VisualizationSpec(BaseModel):
     viz_type: str = "binary_search"
     mode: VisualizationMode
     title: str
-    array: list[int]
-    target: int
+    array: list[Any] = Field(default_factory=list)
+    target: Any = None
+    metadata: dict[str, Any] = Field(default_factory=dict)
     steps: list[VisualizationStep] = Field(default_factory=list)
     active_step_index: int = 0
     is_spoiler_free: bool = True

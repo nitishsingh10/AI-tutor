@@ -72,6 +72,9 @@ class ConceptCard(BaseModel):
 
     module_id: str
     title: str
+    category: str = "Algorithms"
+    difficulty: str = "Beginner"
+    viz_type: str = "binary_search"
     learning_objective: str
     sections: list[ConceptSection]
     core_rules: list[str]
@@ -83,6 +86,7 @@ class ConceptCard(BaseModel):
     extensions: list[ExtensionActivity]
     sample_answers: list[dict[str, str]] = Field(default_factory=list)
     optional_coding_test_cases: list[dict[str, Any]] = Field(default_factory=list)
+    starter_code: dict[str, str] = Field(default_factory=dict)
 
 
 class LearningModule(ABC):
@@ -108,3 +112,11 @@ class LearningModule(ABC):
     @abstractmethod
     def get_public_problem_payload(self) -> dict[str, Any]:
         """Return only non-spoiler problem data safe to display from Turn 0."""
+
+    def get_starter_code(self) -> dict[str, str]:
+        """Return language-keyed starter code templates for the sandbox."""
+        return dict(self.get_concept_card().starter_code)
+
+    def get_spoiler_patterns(self) -> list[str]:
+        """Optional regex strings representing full-solution spoilers to guard in hints/clarifications."""
+        return []

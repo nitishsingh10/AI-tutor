@@ -53,6 +53,14 @@ class SessionState(BaseModel):
     processed_request_ids: dict[str, dict[str, Any]] = Field(default_factory=dict)
 
 
+class CreateSessionRequest(BaseModel):
+    """Optional parameters when starting a new learning session."""
+
+    module_id: str | None = None
+    custom_question: str | None = Field(default=None, max_length=2000)
+    custom_topic: str | None = Field(default=None, max_length=120)
+
+
 class InteractionRequest(BaseModel):
     """Request payload for submitting a learner turn or action."""
 

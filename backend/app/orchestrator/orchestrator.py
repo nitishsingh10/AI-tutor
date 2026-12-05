@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from app.contracts.assessment import AssessmentClassification, AssessmentResult
 from app.contracts.session import (
+    CreateSessionRequest,
     InteractionRequest,
     InteractionResponse,
     RunStatus,
@@ -15,6 +16,7 @@ from app.engines.assessment import AssessmentEngine
 from app.engines.guard import InputGuard
 from app.engines.tutor import TutorEngine
 from app.engines.visualization_planner import VisualizationPlanner
+from app.modules.dsa_catalog.custom import create_custom_dsa_module
 from app.modules.registry import ModuleRegistry
 from app.policy.engine import RunAlreadyCompletedError, TutoringPolicyEngine
 from app.sessions.store import InMemorySessionStore
@@ -42,10 +44,18 @@ class LearningOrchestrator:
         self._tutor = tutor_engine
         self._viz = viz_planner
 
-    async def start_session(self) -> InteractionResponse:
-        module = self._registry.get_active()
+    async def start_session(self, req: CreateSessionRequest | None = None) -> InteractionResponse:
+        if req and req.custom_question and req.custom_question.strip():
+            module = create_custom_dsa_module(req.custom_question, req.custom_topic)
+            self._registry.register(module, curated=False)
+        elif req and req.module_id:
+            module = self._registry.get(req.module_id)
+        else:
+            module = self._registry.get_active()
+
+        card = module.get_concept_card()
         session = await self._store.create_session(module.module_id)
-        viz = self._viz.build_initial_spec()
+        viz = self._viz.build_initial_spec(module)
         session.visualization = viz
         await self._store.save_session(session)
         return self._to_response(
@@ -54,8 +64,8 @@ class LearningOrchestrator:
             action=TutorAction.ASK_CLARIFICATION,
             hint_number=None,
             tutor_message=(
-                "Welcome! Read the Binary Search Concept Card and explain step by step how "
-                "Binary Search locates target 31 in the sorted array."
+                f"Welcome to {card.title}! Read the problem card and explain step by step "
+                "how the algorithm solves it."
             ),
             is_fallback=False,
             is_initial=True,
@@ -64,8 +74,9 @@ class LearningOrchestrator:
     async def get_session_view(self, session_id: str) -> InteractionResponse:
         session = await self._store.get_session(session_id)
         module = self._registry.get(session.module_id)
+        card = module.get_concept_card()
         if session.visualization is None:
-            session.visualization = self._viz.build_initial_spec()
+            session.visualization = self._viz.build_initial_spec(module)
 
         last_turn = session.history[-1] if session.history else None
         return InteractionResponse(
@@ -86,7 +97,7 @@ class LearningOrchestrator:
             tutor_message=(
                 last_turn.tutor_message
                 if last_turn
-                else "Explain step by step how Binary Search locates target 31 in the sorted array."
+                else f"Explain step by step how {card.title} solves the problem."
             ),
             worked_solution=session.worked_solution,
             understanding_level=session.understanding_level,
@@ -104,9 +115,11 @@ class LearningOrchestrator:
         )
 
     async def reset_session(self, session_id: str) -> InteractionResponse:
-        module = self._registry.get_active()
+        existing = await self._store.get_session(session_id)
+        module = self._registry.get(existing.module_id)
+        card = module.get_concept_card()
         session = await self._store.reset_session(session_id, module.module_id)
-        session.visualization = self._viz.build_initial_spec()
+        session.visualization = self._viz.build_initial_spec(module)
         await self._store.save_session(session)
         return self._to_response(
             session=session,
@@ -114,8 +127,7 @@ class LearningOrchestrator:
             action=TutorAction.REDIRECT,
             hint_number=None,
             tutor_message=(
-                "Started a fresh run! Explain step by step how Binary Search locates target 31 "
-                "in the sorted array."
+                f"Started a fresh run for {card.title}! Explain step by step how the algorithm works."
             ),
             is_fallback=False,
             is_initial=True,
@@ -142,11 +154,10 @@ class LearningOrchestrator:
             module = self._registry.get(session.module_id)
             card = module.get_concept_card()
 
-            # Stage 1 & 2: Guard pre-check + AI assessment
             pre_class = self._guard.classify_pre_ai(request.message, request.action)
             assess_fallback = False
             if pre_class is not None:
-                assessment = self._build_guard_assessment(pre_class, request.message)
+                assessment = self._build_guard_assessment(pre_class, card.title)
             else:
                 assessment, assess_fallback = await self._assessment.evaluate(
                     learner_message=request.message,
@@ -154,10 +165,8 @@ class LearningOrchestrator:
                     module=module,
                 )
 
-            # Stage 5: Deterministic Policy Engine decision
             decision = self._policy.decide(session, assessment.classification)
 
-            # Stage 6 & 7: Socratic Tutoring + Summary + Output Validation
             tutor_resp, tutor_fallback = await self._tutor.generate_response(
                 learner_message=request.message,
                 session=session,
@@ -167,10 +176,8 @@ class LearningOrchestrator:
             )
             is_fallback = assess_fallback or tutor_fallback
 
-            # Visualization strictly gated by PolicyDecision
-            viz_spec = self._viz.plan_for_decision(decision)
+            viz_spec = self._viz.plan_for_decision(decision, module)
 
-            # Update authoritative session state
             session.turns_used = decision.next_turn_number
             session.hints_used = decision.next_hints_used
             session.clarification_used = decision.next_clarification_used
@@ -223,7 +230,7 @@ class LearningOrchestrator:
     def _build_guard_assessment(
         self,
         classification: AssessmentClassification,
-        message: str,
+        title: str,
     ) -> AssessmentResult:
         reasons = {
             AssessmentClassification.EMPTY: "Empty submission.",
@@ -238,7 +245,7 @@ class LearningOrchestrator:
             confidence=1.0,
             reasoning_summary=reasons.get(classification, f"Classified as {classification.value}"),
             missing_elements=(
-                ["complete Binary Search trace"]
+                [f"complete {title} trace"]
                 if classification == AssessmentClassification.SHOW_SOLUTION
                 else []
             ),

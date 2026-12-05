@@ -19,6 +19,7 @@ from app.contracts.module import (
     PracticeProblem,
 )
 from app.contracts.session import (
+    CreateSessionRequest,
     InteractionRequest,
     InteractionResponse,
     RunStatus,
@@ -48,6 +49,7 @@ __all__ = [
     "CheckpointEvidence",
     "ConceptCard",
     "ConceptSection",
+    "CreateSessionRequest",
     "CritiqueReview",
     "DeterministicVerification",
     "EvaluationCheckpoint",
