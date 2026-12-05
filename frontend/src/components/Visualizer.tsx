@@ -1,14 +1,19 @@
-import { useEffect, useState } from 'react';
-import { Eye, Pause, Play, RotateCcw, SkipBack, SkipForward } from 'lucide-react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { Expand, Eye, Pause, Play, RotateCcw, SkipBack, SkipForward } from 'lucide-react';
 import type { VisualizationSpec } from '../types';
 
-interface VisualizerProps {
-  spec: VisualizationSpec;
-}
+interface VisualizerProps { spec: VisualizationSpec; }
+type TraceState = Record<string, any>;
+const ArrayScene3D = lazy(() => import('./ArrayScene3D'));
 
 export function Visualizer({ spec }: VisualizerProps) {
-  const [stepIdx, setStepIdx] = useState(0);
+  const [stepIdx, setStepIdx] = useState(spec.active_step_index ?? 0);
   const [playing, setPlaying] = useState(false);
+  const [speed, setSpeed] = useState(1);
+  const [flatView, setFlatView] = useState(false);
+  const [webglAvailable, setWebglAvailable] = useState(true);
+  const [fullscreen, setFullscreen] = useState(false);
+  const sceneRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     setStepIdx(spec.active_step_index ?? 0);
@@ -18,42 +23,62 @@ export function Visualizer({ spec }: VisualizerProps) {
   useEffect(() => {
     if (!playing || spec.steps.length <= 1) return;
     const timer = window.setInterval(() => {
-      setStepIdx((prev) => {
-        if (prev >= spec.steps.length - 1) {
+      setStepIdx((previous) => {
+        if (previous >= spec.steps.length - 1) {
           setPlaying(false);
-          return prev;
+          return previous;
         }
-        return prev + 1;
+        return previous + 1;
       });
-    }, 1350);
+    }, 1500 / speed);
     return () => window.clearInterval(timer);
-  }, [playing, spec.steps.length]);
+  }, [playing, speed, spec.steps.length]);
 
-  const currentStep = spec.steps[Math.min(stepIdx, Math.max(0, spec.steps.length - 1))];
-  const state = currentStep?.state ?? {};
-  const isFullTrace = spec.mode === 'full_solution_trace' && spec.steps.length > 1;
+  useEffect(() => {
+    const updateFullscreen = () => setFullscreen(document.fullscreenElement === sceneRef.current);
+    document.addEventListener('fullscreenchange', updateFullscreen);
+    return () => document.removeEventListener('fullscreenchange', updateFullscreen);
+  }, []);
+
+  const boundedStep = Math.min(stepIdx, Math.max(0, spec.steps.length - 1));
+  const currentStep = spec.steps[boundedStep];
+  const state: TraceState = currentStep?.state ?? {};
+  const hasFullTrace = spec.mode === 'full_solution_trace' && spec.steps.length > 1;
+  const stateValues = getStateValues(spec, state);
 
   function renderStage() {
     if (spec.viz_type === 'binary_search' || spec.viz_type === 'array_pointers') {
-      const states: string[] = state.element_states ?? spec.array.map(() => 'active');
+      const values = spec.array ?? [];
+      const states: string[] = state.element_states ?? values.map(() => 'active');
+      if (!values.length) return <div className="viz-empty"><Eye size={18} /><span>No array values were supplied for this visualization.</span></div>;
+      if (!flatView && webglAvailable) {
+        return (
+          <>
+            <Suspense fallback={<div className="array-scene-loading"><span className="status-dot" /> Preparing the 3D trace</div>}>
+              <ArrayScene3D values={values} state={state} onUnavailable={() => setWebglAvailable(false)} />
+            </Suspense>
+          </>
+        );
+      }
       return (
-        <div className="viz-array-row" role="list" aria-label="Array pointer visualization">
-          {spec.array.map((value, idx) => {
-            const cellClass = states[idx] ?? 'active';
-            const isLow = state.low === idx || state.left === idx || state.window_start === idx;
-            const isMid = state.mid === idx;
-            const isHigh = state.high === idx || state.right === idx || state.window_end === idx;
-            const lowTag = state.left !== undefined ? 'left' : state.window_start !== undefined ? 'start' : 'low';
-            const highTag = state.right !== undefined ? 'right' : state.window_end !== undefined ? 'end' : 'high';
-
+        <div className="viz-array-row" role="list" aria-label="Array execution trace">
+          {values.map((value, index) => {
+            const isLow = state.low === index || state.left === index || state.window_start === index;
+            const isMid = state.mid === index;
+            const isHigh = state.high === index || state.right === index || state.window_end === index;
+            const cellState = states[index] ?? 'active';
+            const isFound = cellState === 'found' || (state.found === true && isMid);
+            const isDiscarded = cellState === 'discarded';
+            const lowLabel = state.left !== undefined ? 'left' : state.window_start !== undefined ? 'start' : 'low';
+            const highLabel = state.right !== undefined ? 'right' : state.window_end !== undefined ? 'end' : 'high';
             return (
-              <div key={`${idx}-${value}`} role="listitem" className={`viz-cell ${cellClass}`}>
-                <div className="viz-val mono">{value}</div>
-                <div className="viz-idx mono">idx {idx}</div>
-                <div className="viz-pointers">
-                  {isLow && <span className="ptr-tag ptr-low">{lowTag}</span>}
+              <div className={`viz-cell ${isFound ? 'found' : isMid ? 'mid' : isDiscarded ? 'discarded' : cellState}`} role="listitem" key={`${index}-${String(value)}`} aria-label={`Index ${index}, value ${String(value)}${isMid ? ', midpoint' : ''}${isFound ? ', found' : ''}`}>
+                <div className="viz-val mono">{String(value)}</div>
+                <div className="viz-idx mono">idx {index}</div>
+                <div className="viz-pointers" aria-hidden="true">
+                  {isLow && <span className="ptr-tag ptr-low">{lowLabel}</span>}
                   {isMid && <span className="ptr-tag ptr-mid">mid</span>}
-                  {isHigh && <span className="ptr-tag ptr-high">{highTag}</span>}
+                  {isHigh && <span className="ptr-tag ptr-high">{highLabel}</span>}
                 </div>
               </div>
             );
@@ -63,28 +88,20 @@ export function Visualizer({ spec }: VisualizerProps) {
     }
 
     if (spec.viz_type === 'sorting') {
-      const vals: number[] = state.values ?? spec.array ?? [];
-      const maxVal = Math.max(1, ...vals);
+      const values: number[] = state.values ?? spec.array ?? [];
+      if (!values.length) return <EmptyScene />;
+      const maxValue = Math.max(1, ...values);
       const comparing: number[] = state.comparing ?? [];
-      const sortedFrom: number = state.sorted_from ?? vals.length;
-
+      const sortedFrom: number = state.sorted_from ?? values.length;
       return (
-        <div className="sort-bars" aria-label="Sorting bar animation">
-          {vals.map((val, idx) => {
-            const pct = Math.max(22, Math.round((val / maxVal) * 128));
-            const cls = comparing.includes(idx)
-              ? 'comparing'
-              : idx >= sortedFrom
-                ? 'sorted'
-                : '';
+        <div className="sort-bars" role="list" aria-label="Sorting execution state">
+          {values.map((value, index) => {
+            const height = Math.max(22, Math.round((value / maxValue) * 106));
+            const className = comparing.includes(index) ? 'comparing' : index >= sortedFrom ? 'sorted' : '';
             return (
-              <div key={idx} className="sort-bar-wrap">
-                <div className={`sort-bar mono ${cls}`} style={{ height: `${pct}px` }}>
-                  {val}
-                </div>
-                <span className="mono" style={{ fontSize: 11, color: 'var(--gh-fg-muted)' }}>
-                  [{idx}]
-                </span>
+              <div className="sort-bar-wrap" role="listitem" key={`${index}-${value}`} aria-label={`Index ${index}, value ${value}`}>
+                <div className={`sort-bar mono ${className}`} style={{ height }}>{value}</div>
+                <span>[{index}]</span>
               </div>
             );
           })}
@@ -93,44 +110,23 @@ export function Visualizer({ spec }: VisualizerProps) {
     }
 
     if (spec.viz_type === 'stack') {
-      const expr: string = state.expression ?? spec.metadata?.expression ?? '{[()]}';
-      const charIdx: number = state.char_index ?? -1;
+      const expression: string = state.expression ?? spec.metadata?.expression ?? '';
+      const characterIndex: number = state.char_index ?? -1;
       const stack: string[] = state.stack ?? [];
       return (
         <div className="stack-layout">
           <div>
-            <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6, color: 'var(--gh-fg-muted)' }}>
-              Input Tape
-            </div>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {expr.split('').map((ch, idx) => (
-                <div
-                  key={idx}
-                  className={`viz-cell ${idx === charIdx ? 'pointer' : idx < charIdx ? 'discarded' : 'active'}`}
-                  style={{ minWidth: 40, padding: '8px 6px' }}
-                >
-                  <div className="viz-val mono">{ch}</div>
-                  <div className="viz-idx mono">{idx}</div>
-                </div>
-              ))}
+            <div className="viz-subheading">Input sequence</div>
+            <div className="ll-chain" aria-label="Input sequence">
+              {expression ? expression.split('').map((character, index) => (
+                <div className={`viz-data-chip ${index === characterIndex ? 'is-active' : ''} ${index < characterIndex ? 'is-visited' : ''}`} key={`${character}-${index}`}>{character}<small className="viz-idx">{index}</small></div>
+              )) : <EmptyScene />}
             </div>
           </div>
           <div>
-            <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6, color: 'var(--gh-fg-muted)' }}>
-              LIFO Stack (Top ↑)
-            </div>
-            <div className="stack-tower" aria-label="Stack contents">
-              {stack.length === 0 ? (
-                <span className="mono" style={{ fontSize: 12, color: 'var(--gh-fg-muted)', textAlign: 'center' }}>
-                  (empty)
-                </span>
-              ) : (
-                stack.map((item, idx) => (
-                  <div key={`${idx}-${item}`} className="stack-item mono">
-                    {item}
-                  </div>
-                ))
-              )}
+            <div className="viz-subheading">Stack · top at the end</div>
+            <div className="stack-tower" aria-label="Current stack">
+              {stack.length ? stack.map((item, index) => <div className="stack-item" key={`${item}-${index}`}>{item}</div>) : <span className="stack-empty">Empty</span>}
             </div>
           </div>
         </div>
@@ -139,37 +135,26 @@ export function Visualizer({ spec }: VisualizerProps) {
 
     if (spec.viz_type === 'linked_list') {
       const nodes: number[] = state.nodes ?? spec.array ?? [];
-      const nextPtrs: number[] = state.next_ptrs ?? [];
+      const nextPointers: number[] = state.next_ptrs ?? [];
+      if (!nodes.length) return <EmptyScene />;
       return (
-        <div className="ll-chain" aria-label="Linked list pointer visualization">
-          {nodes.map((val, idx) => {
-            const isCurr = state.curr_idx === idx;
-            const isPrev = state.prev_idx === idx;
-            const targetIdx = nextPtrs[idx];
-            const arrowText =
-              targetIdx === undefined
-                ? '→'
-                : targetIdx === -1
-                  ? '→ None'
-                  : targetIdx < idx
-                    ? `← (${nodes[targetIdx]})`
-                    : `→ (${nodes[targetIdx]})`;
-
+        <div className="ll-chain" aria-label="Linked list execution trace">
+          {nodes.map((value, index) => {
+            const current = state.curr_idx === index;
+            const previous = state.prev_idx === index;
+            const nextTarget = nextPointers[index];
+            const arrowLabel = nextTarget === undefined ? '→' : nextTarget === -1 ? '→ None' : nextTarget < index ? `← ${nodes[nextTarget]}` : `→ ${nodes[nextTarget]}`;
             return (
-              <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <div className="linked-entry" key={`${index}-${value}`}>
                 <div className="ll-node">
-                  <div className={`ll-box mono ${isCurr ? 'curr' : isPrev ? 'prev' : ''}`}>
-                    {val}
-                  </div>
+                  <div className={`ll-box mono ${current ? 'curr' : previous ? 'prev' : ''}`}>{value}</div>
                   <div className="viz-pointers">
-                    {isPrev && <span className="ptr-tag ptr-low">prev</span>}
-                    {isCurr && <span className="ptr-tag ptr-mid">curr</span>}
-                    {state.next_idx === idx && <span className="ptr-tag ptr-high">next</span>}
+                    {previous && <span className="ptr-tag ptr-low">prev</span>}
+                    {current && <span className="ptr-tag ptr-mid">curr</span>}
+                    {state.next_idx === index && <span className="ptr-tag ptr-high">next</span>}
                   </div>
                 </div>
-                <span className="mono" style={{ fontSize: 12, color: 'var(--gh-fg-muted)' }}>
-                  {arrowText}
-                </span>
+                <span className="mono viz-step-count">{arrowLabel}</span>
               </div>
             );
           })}
@@ -180,226 +165,152 @@ export function Visualizer({ spec }: VisualizerProps) {
     if (spec.viz_type === 'graph_bfs' || spec.viz_type === 'tree_dfs') {
       const nodes: Array<{ id: string | number; x: number; y: number }> = state.nodes ?? spec.metadata?.nodes ?? [];
       const edges: Array<[string | number, string | number]> = state.edges ?? spec.metadata?.edges ?? [];
-      const byId = new Map(nodes.map((n) => [n.id, n]));
+      const byId = new Map(nodes.map((node) => [node.id, node]));
       const visited: Array<string | number> = state.visited ?? [];
-      const queueOrStack: Array<string | number> = state.queue ?? state.stack ?? [];
-      const current = state.current;
-
+      const pending: Array<string | number> = state.queue ?? state.stack ?? [];
+      if (!nodes.length) return <EmptyScene />;
       return (
         <div className="svg-stage">
-          <svg width="360" height="245" viewBox="0 0 360 245" role="img" aria-label="Graph or Tree traversal animation">
-            {edges.map(([u, v], idx) => {
-              const a = byId.get(u);
-              const b = byId.get(v);
+          <svg viewBox="0 0 360 245" role="img" aria-label={spec.viz_type === 'graph_bfs' ? 'Breadth-first graph trace' : 'Tree traversal trace'}>
+            {edges.map(([from, to], index) => {
+              const a = byId.get(from);
+              const b = byId.get(to);
               if (!a || !b) return null;
-              const activeEdge = visited.includes(u) && (visited.includes(v) || queueOrStack.includes(v));
-              return (
-                <line
-                  key={idx}
-                  x1={a.x}
-                  y1={a.y}
-                  x2={b.x}
-                  y2={b.y}
-                  stroke={activeEdge ? '#0969da' : '#d0d7de'}
-                  strokeWidth={activeEdge ? 2.5 : 1.7}
-                  style={{ transition: 'stroke 0.25s ease' }}
-                />
-              );
+              const isActive = visited.includes(from) && (visited.includes(to) || pending.includes(to));
+              return <line key={index} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={isActive ? 'var(--cyan)' : 'var(--border-strong)'} strokeWidth={isActive ? 2.7 : 1.5} />;
             })}
-            {nodes.map((n) => {
-              const isCurr = current === n.id;
-              const isVisited = visited.includes(n.id);
-              const isQueued = queueOrStack.includes(n.id);
-              const fill = isCurr
-                ? '#0969da'
-                : isVisited
-                  ? '#1a7f37'
-                  : isQueued
-                    ? '#fff8c5'
-                    : '#ffffff';
-              const stroke = isCurr
-                ? '#0550ae'
-                : isVisited
-                  ? '#116329'
-                  : isQueued
-                    ? '#9a6700'
-                    : '#8c959f';
-              const textColor = isCurr || isVisited ? '#ffffff' : '#1f2328';
+            {nodes.map((node) => {
+              const isCurrent = state.current === node.id;
+              const isVisited = visited.includes(node.id);
+              const isPending = pending.includes(node.id);
+              const fill = isCurrent ? 'var(--accent)' : isVisited ? 'var(--cyan)' : isPending ? 'var(--amber-soft)' : 'var(--surface-raised)';
+              const color = isCurrent ? 'var(--accent-ink)' : isVisited ? '#101611' : 'var(--ink)';
+              const outline = isCurrent ? 'var(--accent)' : isVisited ? 'var(--cyan)' : isPending ? 'var(--amber)' : 'var(--border-strong)';
               return (
-                <g key={String(n.id)}>
-                  <circle
-                    cx={n.x}
-                    cy={n.y}
-                    r={isCurr ? 22 : 19}
-                    fill={fill}
-                    stroke={stroke}
-                    strokeWidth={2.5}
-                    style={{ transition: 'all 0.25s ease' }}
-                  />
-                  <text
-                    x={n.x}
-                    y={n.y + 4}
-                    textAnchor="middle"
-                    fill={textColor}
-                    fontSize="13"
-                    fontWeight="700"
-                    className="mono"
-                  >
-                    {String(n.id)}
-                  </text>
+                <g key={String(node.id)}>
+                  <circle cx={node.x} cy={node.y} r={isCurrent ? 21 : 18} fill={fill} stroke={outline} strokeWidth="2" />
+                  <text x={node.x} y={node.y + 4} textAnchor="middle" fill={color} fontSize="12" fontWeight="600" className="mono">{String(node.id)}</text>
                 </g>
               );
             })}
           </svg>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, fontSize: 12 }}>
-            <span className="gh-label gh-label-blue mono">
-              {spec.viz_type === 'graph_bfs' ? 'Queue' : 'Stack'}: [{queueOrStack.join(', ')}]
-            </span>
-            <span className="gh-label gh-label-green mono">
-              Visited: [{visited.join(' → ')}]
-            </span>
+          <div className="viz-list-legend">
+            <span>{spec.viz_type === 'graph_bfs' ? 'Queue' : 'Stack'}: [{pending.join(', ')}]</span>
+            <span>Visited: [{visited.join(' → ')}]</span>
           </div>
         </div>
       );
     }
 
     if (spec.viz_type === 'dp_table') {
-      const dp: Array<number | null> = state.dp ?? [];
-      const activeIdx: number | null = state.active_index ?? null;
-      const deps: number[] = state.dependencies ?? [];
-      return (
-        <div className="viz-array-row" aria-label="Dynamic programming table">
-          {dp.map((val, idx) => {
-            const cls =
-              idx === activeIdx
-                ? 'found'
-                : deps.includes(idx)
-                  ? 'pointer'
-                  : val !== null
-                    ? 'active'
-                    : 'discarded';
-            return (
-              <div key={idx} className={`viz-cell ${cls}`}>
-                <div className="viz-val mono">{val === null ? '—' : val}</div>
-                <div className="viz-idx mono">dp[{idx}]</div>
-              </div>
-            );
+      const values: Array<number | null> = state.dp ?? [];
+      const activeIndex: number | null = state.active_index ?? null;
+      const dependencies: number[] = state.dependencies ?? [];
+      return values.length ? (
+        <div className="viz-array-row" role="list" aria-label="Dynamic programming state table">
+          {values.map((value, index) => {
+            const className = index === activeIndex ? 'found' : dependencies.includes(index) ? 'mid' : value !== null ? 'active' : 'discarded';
+            return <div className={`viz-cell ${className}`} role="listitem" key={index}><div className="viz-val mono">{value === null ? '—' : value}</div><div className="viz-idx mono">dp[{index}]</div></div>;
           })}
+        </div>
+      ) : <EmptyScene />;
+    }
+
+    if (spec.steps.length) {
+      return (
+        <div className="viz-step-list" aria-label="Execution trace steps">
+          {spec.steps.map((step, index) => <div className={`viz-step-row ${index === boundedStep ? 'is-current' : ''}`} key={step.step_index}><strong>{step.title}</strong><span>{step.state.state_summary ?? step.narration}</span></div>)}
         </div>
       );
     }
+    return <EmptyScene />;
+  }
 
-    // Universal timeline_trace animation for any Custom DSA question
-    return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, margin: '10px 0' }}>
-        {spec.steps.map((s, idx) => {
-          const isActive = idx === stepIdx;
-          return (
-            <div
-              key={idx}
-              style={{
-                padding: '10px 12px',
-                borderRadius: 6,
-                border: isActive ? '1.5px solid var(--gh-accent-fg)' : '1px solid var(--gh-border-muted)',
-                background: isActive ? 'var(--gh-accent-subtle)' : 'var(--gh-canvas-subtle)',
-                transition: 'all 0.25s ease',
-              }}
-            >
-              <div style={{ fontWeight: 600, fontSize: 13 }}>{s.title}</div>
-              <div className="mono" style={{ fontSize: 12, color: 'var(--gh-fg-muted)' }}>
-                {s.state?.state_summary ?? s.narration}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    );
+  async function toggleFullscreen() {
+    if (!sceneRef.current) return;
+    try {
+      if (document.fullscreenElement === sceneRef.current) await document.exitFullscreen();
+      else await sceneRef.current.requestFullscreen();
+    } catch {
+      // Fullscreen can be unavailable in embedded browser contexts.
+    }
   }
 
   return (
-    <section className="gh-box" aria-label="Interactive Algorithm Visualizer">
-      <div className="gh-box-header">
-        <h2 className="gh-box-title">
-          <Eye size={16} aria-hidden="true" />
-          {spec.title}
-        </h2>
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-          {spec.target !== null && spec.target !== undefined && (
-            <span className="gh-label gh-label-purple mono">Target: {String(spec.target)}</span>
+    <section ref={sceneRef} className={`panel visualizer-panel ${flatView ? 'is-flat' : ''}`} aria-label="Interactive algorithm visualizer">
+      <div className="panel-header visualizer-header">
+        <div className="visualizer-title-stack">
+          <div className="panel-icon"><Eye size={15} /></div>
+          <div><h2>{spec.title}</h2><p>Scene follows the execution state returned for this lesson</p></div>
+        </div>
+        <div className="visualizer-state-badges">
+          {spec.counts_as_hint && <span className="badge badge-cyan">Guided focus</span>}
+          {spec.mode === 'practice_overview' && <span className="badge">Spoiler-safe view</span>}
+          {spec.mode === 'full_solution_trace' && <span className="badge badge-accent">Full execution trace</span>}
+          {(spec.viz_type === 'binary_search' || spec.viz_type === 'array_pointers') && webglAvailable && (
+            <button type="button" className="viz-flat-button" aria-pressed={flatView} aria-label={flatView ? 'Use the 3D scene' : 'Use the flat 2D scene'} onClick={() => setFlatView((value) => !value)}>{flatView ? '3D view' : '2D view'}</button>
           )}
-          {spec.counts_as_hint && <span className="gh-label gh-label-amber">Guided Hint View</span>}
-          {spec.mode === 'practice_overview' && <span className="gh-label gh-label-blue">Spoiler-Free View</span>}
-          {spec.mode === 'full_solution_trace' && <span className="gh-label gh-label-green">Full Execution Trace</span>}
+          {(spec.viz_type === 'binary_search' || spec.viz_type === 'array_pointers') && !webglAvailable && <span className="badge">2D fallback</span>}
+          <button type="button" className="viz-flat-button" onClick={() => void toggleFullscreen()} aria-label={fullscreen ? 'Exit immersive view' : 'Open immersive view'}><Expand size={12} /> {fullscreen ? 'Exit' : 'Expand'}</button>
         </div>
       </div>
+      <div className="visualizer-body">
+        <div className="viz-scene" role="group" aria-label="Trace visualization scene">
+          {renderStage()}
+        </div>
 
-      <div className="gh-box-body">
-        {renderStage()}
-
-        {currentStep && (
-          <div className="viz-narration">
-            <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 3 }}>
-              <strong>{currentStep.title}</strong>
-              {spec.viz_type === 'binary_search' && state.low !== null && state.high !== null && (
-                <span className="mono" style={{ fontSize: 12, color: 'var(--gh-fg-muted)' }}>
-                  low={state.low} | high={state.high}
-                  {state.mid !== null ? ` | mid=${state.mid} (array[mid]=${state.mid_value})` : ''}
-                  {state.inspected_count > 0 ? ` | Inspected: ${state.inspected_count}` : ''}
-                </span>
-              )}
-            </div>
-            <div>{state.decision || currentStep.narration}</div>
+        {stateValues.length > 0 && (
+          <div className="viz-readouts" aria-label="Current trace variables">
+            {stateValues.map(([label, value]) => <div className="viz-readout" key={label}><span>{label}</span><strong>{value}</strong></div>)}
           </div>
         )}
 
-        {isFullTrace && (
-          <div className="viz-controls">
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => { setPlaying(false); setStepIdx(0); }}
-                disabled={stepIdx === 0}
-                aria-label="Reset trace to first step"
-              >
-                <RotateCcw size={14} /> Reset
-              </button>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => { setPlaying(false); setStepIdx((i) => Math.max(0, i - 1)); }}
-                disabled={stepIdx === 0}
-                aria-label="Previous iteration"
-              >
-                <SkipBack size={14} /> Prev
-              </button>
-              <button
-                type="button"
-                className="btn btn-blue"
-                onClick={() => {
-                  if (stepIdx >= spec.steps.length - 1) setStepIdx(0);
-                  setPlaying((p) => !p);
-                }}
-                aria-label={playing ? 'Pause animation' : 'Play animation'}
-              >
-                {playing ? <><Pause size={14} /> Pause</> : <><Play size={14} /> Animate</>}
-              </button>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => { setPlaying(false); setStepIdx((i) => Math.min(spec.steps.length - 1, i + 1)); }}
-                disabled={stepIdx >= spec.steps.length - 1}
-                aria-label="Next iteration"
-              >
-                Next <SkipForward size={14} />
-              </button>
-            </div>
-            <span className="mono" style={{ fontSize: 12, color: 'var(--gh-fg-muted)' }}>
-              Step {stepIdx + 1} of {spec.steps.length}
-            </span>
+        {currentStep && (
+          <div className="viz-narration" aria-live="polite">
+            <div><strong>{currentStep.title}</strong>{typeof state.iteration === 'number' && <span className="mono">iteration {state.iteration}</span>}</div>
+            <div>{state.decision || currentStep.narration}</div>
           </div>
+        )}
+        {spec.mode === 'practice_overview' && !spec.counts_as_hint && (
+          <div className="viz-narration practice-narration"><div><strong>Your turn</strong></div><div>The full trace stays hidden during practice. Try a step in your explanation or ask the tutor for guidance.</div></div>
+        )}
+
+        {hasFullTrace && (
+          <>
+            <input className="viz-scrubber" type="range" min={0} max={spec.steps.length - 1} value={boundedStep} aria-label="Execution trace position" onChange={(event) => { setPlaying(false); setStepIdx(Number(event.target.value)); }} />
+            <div className="viz-controls">
+              <div className="viz-control-group">
+                <button type="button" className="button button-quiet button-small" onClick={() => { setPlaying(false); setStepIdx(0); }} disabled={boundedStep === 0} aria-label="Reset trace to first step"><RotateCcw size={12} /> Reset</button>
+                <button type="button" className="button button-quiet button-small" onClick={() => { setPlaying(false); setStepIdx((value) => Math.max(0, value - 1)); }} disabled={boundedStep === 0} aria-label="Previous iteration"><SkipBack size={12} /> Prev</button>
+                <button type="button" className="button button-primary button-small" onClick={() => { if (boundedStep === spec.steps.length - 1) setStepIdx(0); setPlaying((value) => !value); }} aria-label={playing ? 'Pause animation' : 'Play animation'}>{playing ? <><Pause size={12} /> Pause</> : <><Play size={12} /> Play trace</>}</button>
+                <button type="button" className="button button-quiet button-small" onClick={() => { setPlaying(false); setStepIdx((value) => Math.min(spec.steps.length - 1, value + 1)); }} disabled={boundedStep >= spec.steps.length - 1} aria-label="Next iteration">Next <SkipForward size={12} /></button>
+                <span className="viz-step-count">Step {boundedStep + 1} of {spec.steps.length}</span>
+              </div>
+              <div className="viz-control-group">
+                <select className="viz-speed" aria-label="Trace playback speed" value={speed} onChange={(event) => setSpeed(Number(event.target.value))}>
+                  <option value={0.65}>0.65×</option><option value={1}>1×</option><option value={1.5}>1.5×</option>
+                </select>
+              </div>
+            </div>
+          </>
         )}
       </div>
     </section>
   );
+}
+
+function getStateValues(spec: VisualizationSpec, state: TraceState): Array<[string, string]> {
+  const fields: Array<[string, unknown]> = [
+    ['low', state.low],
+    ['high', state.high],
+    ['mid', state.mid],
+    ['arr[mid]', state.mid_value],
+    ['target', state.target ?? spec.target],
+    ['inspected', state.inspected_count],
+  ];
+  return fields.filter(([, value]) => value !== undefined && value !== null).map(([label, value]) => [label, String(value)]);
+}
+
+function EmptyScene() {
+  return <div className="viz-empty"><Eye size={18} /><span>Scene data will appear when it’s supplied with the execution trace.</span></div>;
 }

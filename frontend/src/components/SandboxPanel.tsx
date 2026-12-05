@@ -3,28 +3,32 @@ import { Play, RotateCcw, ShieldCheck, Terminal } from 'lucide-react';
 import { executeSandboxCode } from '../api';
 import type { SandboxRunResult, SupportedLanguage } from '../types';
 
-const FALLBACK_TEMPLATES: Record<SupportedLanguage, string> = {
-  python: "print('Hello from protected Python sandbox!')\n",
-  javascript: "console.log('Hello from Node --permission sandbox!');\n",
-  cpp: '#include <iostream>\nint main() {\n    std::cout << "Hello from protected C++ sandbox!" << std::endl;\n    return 0;\n}\n',
-  java: 'public class Main {\n    public static void main(String[] args) {\n        System.out.println("Hello from protected Java sandbox!");\n    }\n}\n',
+const STARTER_TEMPLATES: Record<SupportedLanguage, string> = {
+  python: "def search(values, target):\n    # Write your approach here\n    return -1\n\nprint(search([2, 5, 8, 12, 16], 12))\n",
+  javascript: "function search(values, target) {\n  // Write your approach here\n  return -1;\n}\n\nconsole.log(search([2, 5, 8, 12, 16], 12));\n",
+  cpp: '#include <iostream>\n#include <vector>\nusing namespace std;\n\nint main() {\n    // Write your approach here\n    cout << "Try your solution" << endl;\n    return 0;\n}\n',
+  java: 'public class Main {\n    public static void main(String[] args) {\n        // Write your approach here\n        System.out.println("Try your solution");\n    }\n}\n',
 };
 
-interface SandboxPanelProps {
-  moduleId: string;
-  starterCode?: Record<string, string>;
-}
+const LANGUAGES: Array<{ value: SupportedLanguage; label: string }> = [
+  { value: 'python', label: 'Python 3' },
+  { value: 'javascript', label: 'JavaScript' },
+  { value: 'cpp', label: 'C++ 17' },
+  { value: 'java', label: 'Java' },
+];
+
+interface SandboxPanelProps { moduleId: string; starterCode?: Record<string, string>; }
 
 export function SandboxPanel({ moduleId, starterCode }: SandboxPanelProps) {
   const [language, setLanguage] = useState<SupportedLanguage>('python');
-  const [code, setCode] = useState<string>(starterCode?.python ?? FALLBACK_TEMPLATES.python);
+  const [code, setCode] = useState(starterCode?.python ?? STARTER_TEMPLATES.python);
   const [stdinText, setStdinText] = useState('');
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<SandboxRunResult | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    setCode(starterCode?.[language] ?? FALLBACK_TEMPLATES[language]);
+    setCode(starterCode?.[language] ?? STARTER_TEMPLATES[language]);
     setResult(null);
     setError(null);
   }, [moduleId, language, starterCode]);
@@ -33,8 +37,7 @@ export function SandboxPanel({ moduleId, starterCode }: SandboxPanelProps) {
     setRunning(true);
     setError(null);
     try {
-      const res = await executeSandboxCode(language, code, stdinText);
-      setResult(res);
+      setResult(await executeSandboxCode(language, code, stdinText));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Code execution request failed.');
     } finally {
@@ -43,123 +46,36 @@ export function SandboxPanel({ moduleId, starterCode }: SandboxPanelProps) {
   }
 
   return (
-    <section className="gh-box" aria-label="Protected Server Code Sandbox">
-      <div className="gh-box-header">
-        <h2 className="gh-box-title">
-          <Terminal size={16} aria-hidden="true" />
-          Protected Server Code Sandbox
-        </h2>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-          <span className="gh-label gh-label-green" title="Isolated directory, stripped env, static/AST risk blocking, CPU & timeout limits">
-            <ShieldCheck size={12} aria-hidden="true" /> Isolated Execution
-          </span>
-          <label htmlFor="sandbox-lang-select" className="mono" style={{ fontSize: 12, color: 'var(--gh-fg-muted)' }}>
-            Language:
-          </label>
-          <select
-            id="sandbox-lang-select"
-            aria-label="Select programming language"
-            value={language}
-            onChange={(e) => setLanguage(e.target.value as SupportedLanguage)}
-            style={{
-              padding: '4px 8px',
-              borderRadius: 6,
-              border: '1px solid var(--gh-border-default)',
-              background: 'var(--gh-canvas-default)',
-              fontSize: 13,
-            }}
-          >
-            <option value="python">Python 3</option>
-            <option value="javascript">JavaScript (Node.js)</option>
-            <option value="cpp">C++ 17 (g++)</option>
-            <option value="java">Java (JDK)</option>
+    <section className="panel sandbox-panel" aria-label="Protected server code sandbox">
+      <div className="panel-header">
+        <h2 className="sandbox-heading"><Terminal size={16} /> Code sandbox <span className="badge badge-cyan"><ShieldCheck size={11} /> Server execution</span></h2>
+        <div className="sandbox-actions">
+          <label htmlFor="sandbox-lang-select" className="sandbox-lang-label">Language</label>
+          <select id="sandbox-lang-select" aria-label="Select programming language" value={language} onChange={(event) => setLanguage(event.target.value as SupportedLanguage)}>
+            {LANGUAGES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
           </select>
-          <button
-            type="button"
-            className="btn"
-            onClick={() => {
-              setCode(starterCode?.[language] ?? FALLBACK_TEMPLATES[language]);
-              setResult(null);
-              setError(null);
-            }}
-          >
-            <RotateCcw size={13} /> Reset Code
+          <button type="button" className="button button-quiet button-small" onClick={() => { setCode(starterCode?.[language] ?? STARTER_TEMPLATES[language]); setResult(null); setError(null); }}>
+            <RotateCcw size={12} /> Reset
           </button>
-          <button type="button" className="btn btn-primary" onClick={handleRun} disabled={running}>
-            <Play size={13} /> {running ? 'Running...' : 'Run Code'}
+          <button type="button" className="button button-primary button-small" onClick={() => void handleRun()} disabled={running}>
+            <Play size={12} /> {running ? 'Running…' : 'Run code'}
           </button>
         </div>
       </div>
-
-      <div className="gh-box-body">
-        <textarea
-          className="sandbox-editor mono"
-          aria-label="Sandbox code editor"
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-          spellCheck={false}
-        />
-
-        <div style={{ marginTop: 10 }}>
-          <label htmlFor="sandbox-stdin" style={{ fontSize: 12, fontWeight: 600, color: 'var(--gh-fg-muted)' }}>
-            Optional Standard Input (stdin)
-          </label>
-          <input
-            id="sandbox-stdin"
-            type="text"
-            className="mono"
-            value={stdinText}
-            onChange={(e) => setStdinText(e.target.value)}
-            placeholder="Optional input lines passed to program stdin..."
-            style={{
-              width: '100%',
-              marginTop: 4,
-              padding: '6px 10px',
-              borderRadius: 6,
-              border: '1px solid var(--gh-border-default)',
-              fontSize: 12.5,
-            }}
-          />
-        </div>
-
-        {error && <div className="error-box" style={{ marginTop: 10 }}>{error}</div>}
-
+      <div className="panel-body sandbox-body">
+        <textarea className="sandbox-editor" aria-label="Sandbox code editor" value={code} onChange={(event) => setCode(event.target.value)} spellCheck={false} />
+        <label className="stdin-field" htmlFor="sandbox-stdin">Standard input (optional)<input id="sandbox-stdin" type="text" value={stdinText} onChange={(event) => setStdinText(event.target.value)} placeholder="Input passed to the program" /></label>
+        {error && <div className="error-box" role="alert">{error}</div>}
         {result && (
-          <div className="sandbox-terminal mono" aria-label="Sandbox execution output">
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6, color: '#8b949e', fontSize: 12 }}>
-              <span>
-                Status:{' '}
-                <strong style={{ color: result.accepted ? '#3fb950' : '#f85149' }}>
-                  {result.blocked_reason
-                    ? 'BLOCKED (Risky Code Protection)'
-                    : result.timed_out
-                      ? 'TIMED OUT'
-                      : result.accepted
-                        ? 'SUCCESS (exit 0)'
-                        : `ERROR (exit ${result.exit_code})`}
-                </strong>
-              </span>
+          <div className="sandbox-output" aria-label="Sandbox execution output">
+            <div className="output-meta">
+              <span>Status: <strong className={result.accepted ? 'output-success' : result.blocked_reason ? 'output-blocked' : 'output-error'}>{result.blocked_reason ? 'Blocked by safety checks' : result.timed_out ? 'Timed out' : result.accepted ? 'Success' : `Error · exit ${result.exit_code}`}</strong></span>
               <span>{result.execution_time_ms} ms</span>
             </div>
-
-            {result.blocked_reason && (
-              <div style={{ color: '#f85149' }}>Blocked: {result.blocked_reason}</div>
-            )}
-            {result.stdout && (
-              <div>
-                <div style={{ color: '#8b949e', fontSize: 11 }}>stdout:</div>
-                <div>{result.stdout}</div>
-              </div>
-            )}
-            {result.stderr && (
-              <div style={{ marginTop: 6, color: '#ffa198' }}>
-                <div style={{ color: '#8b949e', fontSize: 11 }}>stderr:</div>
-                <div>{result.stderr}</div>
-              </div>
-            )}
-            {!result.blocked_reason && !result.stdout && !result.stderr && (
-              <div style={{ color: '#8b949e' }}>(Program finished with no output)</div>
-            )}
+            {result.blocked_reason && <div className="output-blocked">{result.blocked_reason}</div>}
+            {result.stdout && <div className="output-section"><span>stdout</span>{result.stdout}</div>}
+            {result.stderr && <div className="output-section output-error"><span>stderr</span>{result.stderr}</div>}
+            {!result.blocked_reason && !result.stdout && !result.stderr && <div>No output</div>}
           </div>
         )}
       </div>
