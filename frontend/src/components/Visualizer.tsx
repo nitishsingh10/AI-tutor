@@ -5,6 +5,7 @@ import type { VisualizationSpec } from '../types';
 interface VisualizerProps { spec: VisualizationSpec; }
 type TraceState = Record<string, any>;
 const ArrayScene3D = lazy(() => import('./ArrayScene3D'));
+const SortingScene3D = lazy(() => import('./SortingScene3D'));
 
 export function Visualizer({ spec }: VisualizerProps) {
   const [stepIdx, setStepIdx] = useState(spec.active_step_index ?? 0);
@@ -93,6 +94,9 @@ export function Visualizer({ spec }: VisualizerProps) {
       const maxValue = Math.max(1, ...values);
       const comparing: number[] = state.comparing ?? [];
       const sortedFrom: number = state.sorted_from ?? values.length;
+      if (!flatView && webglAvailable) {
+        return <Suspense fallback={<div className="array-scene-loading"><span className="status-dot" /> Preparing the 3D trace</div>}><SortingScene3D values={values} comparing={comparing} sortedFrom={sortedFrom} onUnavailable={() => setWebglAvailable(false)} /></Suspense>;
+      }
       return (
         <div className="sort-bars" role="list" aria-label="Sorting execution state">
           {values.map((value, index) => {
@@ -247,10 +251,10 @@ export function Visualizer({ spec }: VisualizerProps) {
           {spec.counts_as_hint && <span className="badge badge-cyan">Guided focus</span>}
           {spec.mode === 'practice_overview' && <span className="badge">Spoiler-safe view</span>}
           {spec.mode === 'full_solution_trace' && <span className="badge badge-accent">Full execution trace</span>}
-          {(spec.viz_type === 'binary_search' || spec.viz_type === 'array_pointers') && webglAvailable && (
+          {(spec.viz_type === 'binary_search' || spec.viz_type === 'array_pointers' || spec.viz_type === 'sorting') && webglAvailable && (
             <button type="button" className="viz-flat-button" aria-pressed={flatView} aria-label={flatView ? 'Use the 3D scene' : 'Use the flat 2D scene'} onClick={() => setFlatView((value) => !value)}>{flatView ? '3D view' : '2D view'}</button>
           )}
-          {(spec.viz_type === 'binary_search' || spec.viz_type === 'array_pointers') && !webglAvailable && <span className="badge">2D fallback</span>}
+          {(spec.viz_type === 'binary_search' || spec.viz_type === 'array_pointers' || spec.viz_type === 'sorting') && !webglAvailable && <span className="badge">2D fallback</span>}
           <button type="button" className="viz-flat-button" onClick={() => void toggleFullscreen()} aria-label={fullscreen ? 'Exit immersive view' : 'Open immersive view'}><Expand size={12} /> {fullscreen ? 'Exit' : 'Expand'}</button>
         </div>
       </div>

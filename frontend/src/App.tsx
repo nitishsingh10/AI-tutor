@@ -1,8 +1,8 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity, ArrowLeft, ArrowRight, BookOpen, Bot, Check, ChevronDown, ChevronLeft,
   ChevronRight, CircleHelp, Code2, Compass, Gauge, GraduationCap, House, Layers3, Lightbulb,
-  LoaderCircle, LockKeyhole, MessageCircle, Play, RotateCcw, Search, Send, Sparkles, Terminal,
+  LoaderCircle, LockKeyhole, MessageCircle, Play, RotateCcw, Search, Send, Terminal,
   UserRound, Waypoints,
 } from 'lucide-react';
 import {
@@ -12,6 +12,7 @@ import {
   runCode, startLesson, stepSimulation, streamMessage, submitProblem,
 } from './api-v1';
 import { ApiError } from './api-v1';
+import MarkdownContent from './components/MarkdownContent';
 import type {
   ApiLanguage, CategorySummary, CodeRunResponse, LearningSession, LessonDetail, ProblemDetail,
   ProblemSummary, ProgressSummary, Recommendation, SimulationTrace, SubmissionResponse, TopicDetail,
@@ -19,6 +20,7 @@ import type {
 } from './types-v1';
 
 const ArrayScene3D = lazy(() => import('./components/ArrayScene3D'));
+const HeroTracePreview = lazy(() => import('./components/HeroTracePreview'));
 type Page = 'home' | 'explore' | 'workspace' | 'progress' | 'custom';
 const LANGUAGES: ApiLanguage[] = ['python', 'javascript', 'cpp', 'java'];
 
@@ -415,9 +417,7 @@ function HomePage({ profile, topics, progress, activeSession, onOpen, onResume, 
           <div className="hero-facts"><span><Waypoints size={14} /> Deterministic traces</span><span><Bot size={14} /> Guided tutoring</span><span><Code2 size={14} /> Practice and code</span></div>
         </div>
         <div className="hero-product-card">
-          <div className="hero-product-top"><span className="scene-live-mark" /><span>{primaryTopic?.is_featured ? 'RECOMMENDED START' : 'YOUR LEARNING SPACE'}</span><Sparkles size={15} /></div>
-          <div className="hero-product-art"><div className="art-orbit orbit-one" /><div className="art-orbit orbit-two" /><div className="art-core"><Waypoints size={34} strokeWidth={1.2} /></div><span className="art-node node-a">low</span><span className="art-node node-b">mid</span><span className="art-node node-c">high</span></div>
-      <div className="hero-product-bottom"><div><span>{primaryTopic?.category_name ?? 'Curriculum'} · {topics.length ? `${topics.length} concepts` : 'Loading curriculum'}</span><strong>{primaryTopic?.title ?? 'Start exploring'}</strong></div><div className="hero-product-complexity">{primaryTopic?.complexity_time ?? 'Explore'}</div></div>
+          <Suspense fallback={<div className="hero-preview-loading">Preparing the 3D trace</div>}><HeroTracePreview /></Suspense>
         </div>
       </section>
 
@@ -475,6 +475,15 @@ function WorkspacePage(props: {
   practiceOpen: boolean; setPracticeOpen: (value: boolean) => void; runtimeAvailable: boolean;
 }) {
   const { session, topic, lesson, messages, simulation, problem, problems, busy, streamingText } = props;
+  const [activeLessonStep, setActiveLessonStep] = useState(0);
+  const [codeOpen, setCodeOpen] = useState(false);
+  const codeSectionRef = useRef<HTMLElement | null>(null);
+  useEffect(() => setActiveLessonStep(0), [lesson?.lesson_id]);
+  const lessonStep = lesson?.sections[Math.min(activeLessonStep, Math.max(0, (lesson?.sections.length ?? 1) - 1))];
+  function openCodeSection() {
+    setCodeOpen(true);
+    window.requestAnimationFrame(() => codeSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  }
   if (!session) return <section className="workspace-empty"><div className="workspace-empty-icon"><BookOpen size={24} /></div><span className="eyebrow">Learning workspace</span><h1>Choose where to begin.</h1><p>Open a topic from the curriculum to start a session with the lesson tools it supports.</p><button className="button button-primary" type="button" onClick={props.onOpenTopicList}>Explore topics <ArrowRight size={14} /></button></section>;
   const currentFrame = simulation?.steps.find((item) => item.step_index === simulation.current_step);
   const arrayValues = Array.isArray(simulation?.data_structure_state.array) ? simulation.data_structure_state.array : Array.isArray(simulation?.input.array) ? simulation.input.array : [];
@@ -499,21 +508,31 @@ function WorkspacePage(props: {
             <div className="simulation-controls"><button className="icon-button" type="button" aria-label="Previous trace step" disabled={busy || simulation.current_step <= 0} onClick={() => props.onStep('backward')}><ChevronLeft size={17} /></button><button className="button button-primary button-small" type="button" disabled={busy || simulation.current_step >= simulation.total_steps} onClick={() => props.onStep('forward')}><Play size={13} /> Step forward</button><input type="range" min="0" max={simulation.total_steps} value={simulation.current_step} onChange={(event) => props.onStep('goto', Number(event.target.value))} aria-label="Trace step" /><span className="trace-position">{simulation.current_step}/{simulation.total_steps}</span><span className="complexity-pill"><Gauge size={13} /> {simulation.complexity_metadata.time_worst}</span></div>
           </section>}
 
-          {lesson ? <section className="lesson-content panel">
+          {lesson ? <section className="lesson-content panel" id="idea-section">
             <div className="panel-header"><div><span className="panel-kicker">THE IDEA</span><h2>Build the mental model</h2></div><span className="lesson-time">{lesson.estimated_minutes} min</span></div>
-            {lesson.learning_objectives.length > 0 && <div className="objective-band"><span>By the end, you can</span>{lesson.learning_objectives.map((objective) => <p key={objective}><Check size={14} />{objective}</p>)}</div>}
-            <div className="lesson-sections">{lesson.sections.map((section, index) => <article className="lesson-section" key={section.section_id}><div className="lesson-section-number">{String(index + 1).padStart(2, '0')}</div><div><span className="lesson-section-kind">{pretty(section.kind)}</span><h3>{section.title}</h3><p>{section.content}</p>{section.key_takeaways.length > 0 && <ul>{section.key_takeaways.map((item) => <li key={item}>{item}</li>)}</ul>}</div></article>)}</div>
-            {lesson.examples.map((example) => <div className="lesson-example" key={example.title}><div><span className="panel-kicker">WALKTHROUGH</span><h3>{example.title}</h3></div><ol>{example.walkthrough_steps.map((step, index) => <li key={index}><span>{String(index + 1).padStart(2, '0')}</span>{step}</li>)}</ol><div className="example-output"><span>Output</span><strong>{example.output}</strong><small>{example.complexity_note}</small></div></div>)}
+            {lesson.learning_objectives.length > 0 && <details className="objective-band"><summary>Learning goals</summary><div>{lesson.learning_objectives.map((objective) => <p key={objective}><Check size={14} />{objective}</p>)}</div></details>}
+            {lessonStep && <article className="lesson-step-card" aria-live="polite">
+              <div className="lesson-step-meta"><span>Step {activeLessonStep + 1} of {lesson.sections.length}</span><span>{pretty(lessonStep.kind)}</span></div>
+              <h3>{lessonStep.title}</h3>
+              <p>{lessonStep.content}</p>
+              {lessonStep.key_takeaways.length > 0 && <ul>{lessonStep.key_takeaways.map((item) => <li key={item}>{item}</li>)}</ul>}
+              <div className="lesson-step-controls">
+                <button className="button button-quiet button-small" type="button" disabled={activeLessonStep === 0} onClick={() => setActiveLessonStep((step) => Math.max(0, step - 1))}><ChevronLeft size={14} /> Back</button>
+                <span>{String(activeLessonStep + 1).padStart(2, '0')} / {String(lesson.sections.length).padStart(2, '0')}</span>
+                <button className="button button-quiet button-small" type="button" disabled={activeLessonStep >= lesson.sections.length - 1} onClick={() => setActiveLessonStep((step) => Math.min(lesson.sections.length - 1, step + 1))}>Next <ChevronRight size={14} /></button>
+              </div>
+            </article>}
+            {lesson.examples.length > 0 && <details className="lesson-examples"><summary>Walkthrough examples <span>{lesson.examples.length}</span></summary>{lesson.examples.map((example) => <div className="lesson-example" key={example.title}><div><span className="panel-kicker">WALKTHROUGH</span><h3>{example.title}</h3></div><ol>{example.walkthrough_steps.map((step, index) => <li key={index}><span>{String(index + 1).padStart(2, '0')}</span>{step}</li>)}</ol><div className="example-output"><span>Output</span><strong>{example.output}</strong><small>{example.complexity_note}</small></div></div>)}</details>}
             <div className="lesson-complete-row"><div><Check size={15} /><span>{isLessonComplete ? 'Progress saved for this lesson' : 'Mark the lesson complete when the core idea feels clear.'}</span></div><button className="button button-primary button-small" type="button" disabled={busy || isLessonComplete} onClick={props.onLessonComplete}>{isLessonComplete ? 'Completed' : 'Complete lesson'} <ArrowRight size={14} /></button></div>
           </section> : !topic?.capabilities.lesson && <section className="catalog-only-note panel"><div className="panel-icon"><Lightbulb size={16} /></div><div><h2>Start with a question</h2><p>This topic is available for tutor Q&amp;A. Ask for an explanation, example, or comparison to another concept.</p></div></section>}
 
           <section className="tutor-panel panel">
             <div className="panel-header tutor-heading"><div className="tutor-heading-main"><div className="panel-icon"><Bot size={17} /></div><div><h2>Think it through</h2><span>Ask the tutor about this step</span></div></div><StatusPill tone="live"><span className="status-dot" /> Tutor ready</StatusPill></div>
             <div className="panel-body tutor-body"><div className="chat-feed" aria-live="polite">
-              {session.custom_question && messages.length === 0 && <article className="message learner-message"><div className="message-meta"><span className="avatar learner-avatar"><UserRound size={14} /></span><strong>You</strong><span className="message-tag">Starting question</span></div><p>{session.custom_question}</p></article>}
-              {!messages.length && !streamingText && !session.custom_question && <article className="message tutor-message"><div className="message-meta"><span className="avatar tutor-avatar"><Bot size={14} /></span><strong>TraceLab tutor</strong><span className="message-tag">Ready</span></div><p>{topic?.capabilities.tutor ? 'Tell me how you are thinking about the current idea, or ask for a hint. I’ll use this lesson and trace as context.' : 'Ask a question about the concept and I’ll help you reason through it.'}</p></article>}
-              {messages.map((item) => <article className={`message ${item.role === 'learner' ? 'learner-message' : 'tutor-message'}`} key={item.message_id}><div className="message-meta"><span className={`avatar ${item.role === 'learner' ? 'learner-avatar' : 'tutor-avatar'}`}>{item.role === 'learner' ? <UserRound size={14} /> : <Bot size={14} />}</span><strong>{item.role === 'learner' ? 'You' : 'TraceLab tutor'}</strong><span className="message-tag">{item.role === 'learner' ? pretty(item.mode) : pretty(item.pedagogical_intent)}</span>{item.is_fallback && <StatusPill>Fallback</StatusPill>}</div><p>{item.content}</p>{item.fallback_notice && <small className="fallback-inline">{item.fallback_notice}</small>}</article>)}
-              {streamingText && <article className="message tutor-message"><div className="message-meta"><span className="avatar tutor-avatar"><Bot size={14} /></span><strong>TraceLab tutor</strong><span className="message-tag">Responding…</span></div><p>{streamingText}<span className="stream-cursor">▍</span></p></article>}
+              {session.custom_question && messages.length === 0 && <article className="message learner-message"><div className="message-meta"><span className="avatar learner-avatar"><UserRound size={14} /></span><strong>You</strong><span className="message-tag">Starting question</span></div><MarkdownContent content={session.custom_question} /></article>}
+              {!messages.length && !streamingText && !session.custom_question && <article className="message tutor-message"><div className="message-meta"><span className="avatar tutor-avatar"><Bot size={14} /></span><strong>TraceLab tutor</strong><span className="message-tag">Ready</span></div><MarkdownContent content={topic?.capabilities.tutor ? 'Tell me how you are thinking about the current idea, or ask for a hint. I’ll use this lesson and trace as context.' : 'Ask a question about the concept and I’ll help you reason through it.'} /></article>}
+              {messages.map((item) => <article className={`message ${item.role === 'learner' ? 'learner-message' : 'tutor-message'}`} key={item.message_id}><div className="message-meta"><span className={`avatar ${item.role === 'learner' ? 'learner-avatar' : 'tutor-avatar'}`}>{item.role === 'learner' ? <UserRound size={14} /> : <Bot size={14} />}</span><strong>{item.role === 'learner' ? 'You' : 'TraceLab tutor'}</strong><span className="message-tag">{item.role === 'learner' ? pretty(item.mode) : pretty(item.pedagogical_intent)}</span>{item.is_fallback && <StatusPill>Fallback</StatusPill>}</div><MarkdownContent content={item.content} />{item.fallback_notice && <small className="fallback-inline">{item.fallback_notice}</small>}</article>)}
+              {streamingText && <article className="message tutor-message"><div className="message-meta"><span className="avatar tutor-avatar"><Bot size={14} /></span><strong>TraceLab tutor</strong><span className="message-tag">Responding…</span></div><MarkdownContent content={streamingText} /><span className="stream-cursor">▍</span></article>}
             </div>
             <form className="composer" onSubmit={props.onChat}><label htmlFor="tutor-message">Your question <span>Enter to send</span></label><textarea id="tutor-message" value={props.chatInput} onChange={(event) => props.setChatInput(event.target.value)} onKeyDown={(event) => { if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} rows={3} placeholder="Why does this comparison eliminate half the range?" disabled={busy || session.status === 'completed'} /><div className="composer-footer"><span>Grounded in your current session</span><button className="button button-primary" type="submit" disabled={busy || !props.chatInput.trim() || session.status === 'completed'}><Send size={14} /> {busy ? 'Thinking…' : 'Send to tutor'}</button></div></form></div>
           </section>
@@ -524,12 +543,19 @@ function WorkspacePage(props: {
               {problem && <div className="practice-editor"><CodeEditor language={props.selectedLanguage} languages={props.languages} setLanguage={props.setSelectedLanguage} code={props.code} setCode={props.setCode} onRun={props.onSubmitProblem} busy={busy} buttonLabel="Submit solution" />{props.submission && <SubmissionResult result={props.submission} />}</div>}</div>}
           </section>}
 
-          <section className="sandbox-panel panel"><div className="panel-header"><div><div className="panel-kicker"><Terminal size={13} /> CODE SANDBOX</div><h2>Try a small experiment</h2><p>Run a snippet with the backend’s configured execution mode.</p></div><StatusPill tone={props.runtimeAvailable ? 'live' : 'muted'}>{props.runtimeAvailable ? 'Runtime available' : 'Execution disabled'}</StatusPill></div><div className="sandbox-editor-wrap"><CodeEditor language={props.selectedLanguage} languages={props.languages} setLanguage={props.setSelectedLanguage} code={props.code} setCode={props.setCode} onRun={props.onRunCode} busy={busy} buttonLabel="Run code" />{props.codeResult && <CodeResult result={props.codeResult} />}</div></section>
+          <section className="sandbox-panel panel" id="code-section" ref={codeSectionRef}>
+            <button className="practice-toggle code-section-toggle" type="button" onClick={() => setCodeOpen(!codeOpen)} aria-expanded={codeOpen}>
+              <div><div className="panel-icon"><Terminal size={17} /></div><div><span className="panel-kicker">CODE SANDBOX</span><h2>Try a small experiment</h2><p>{codeOpen ? 'Editor and execution controls' : 'Open the editor to try this idea in code'}</p></div></div>
+              {codeOpen ? <ChevronDown className="chevron-up" size={18} /> : <ChevronRight size={18} />}
+            </button>
+            {codeOpen && <><div className="sandbox-panel-meta"><span>Run a snippet with the backend’s configured execution mode.</span><StatusPill tone={props.runtimeAvailable ? 'live' : 'muted'}>{props.runtimeAvailable ? 'Runtime available' : 'Execution disabled'}</StatusPill></div><div className="sandbox-editor-wrap"><CodeEditor language={props.selectedLanguage} languages={props.languages} setLanguage={props.setSelectedLanguage} code={props.code} setCode={props.setCode} onRun={props.onRunCode} busy={busy} buttonLabel="Run code" />{props.codeResult && <CodeResult result={props.codeResult} />}</div></>}
+          </section>
         </div>
 
         <aside className="workspace-aside product-workspace-aside">
+          <section className="panel code-launch-card"><div className="panel-kicker"><Code2 size={14} /> APPLY THE IDEA</div><h3>Try it in code</h3><p>Open a focused editor to run a snippet or submit a solution.</p><button className="button button-primary" type="button" onClick={openCodeSection}>Open code section <ArrowRight size={15} /></button></section>
           <section className="panel workspace-side-card"><div className="panel-kicker"><BookOpen size={14} /> IN THIS SESSION</div><h3>{topic?.title ?? session.custom_topic ?? session.topic_title}</h3><p>{topic?.summary ?? session.custom_question ?? 'A custom tutor conversation.'}</p>{topic && <><div className="side-complexity"><span>Time</span><strong>{topic.complexity_time}</strong><span>Space</span><strong>{topic.complexity_space}</strong></div><div className="capability-list"><span>Available tools</span>{[['Lesson', topic.capabilities.lesson], ['Simulator', topic.capabilities.simulator], ['Practice', topic.capabilities.practice_problems], ['Assessment', topic.capabilities.assessment]].map(([label, enabled]) => <div key={String(label)}><span className={`capability-dot ${enabled ? 'on' : ''}`} />{label}<strong>{enabled ? 'Ready' : '—'}</strong></div>)}</div></>}</section>
-          {lesson && <section className="panel lesson-outline"><div className="panel-kicker">LESSON SECTIONS</div>{lesson.sections.map((section, index) => <div key={section.section_id} className={index === 0 ? 'outline-current' : ''}><span>{String(index + 1).padStart(2, '0')}</span><span>{section.title}</span>{index === 0 && <span className="outline-dot" />}</div>)}</section>}
+          {lesson && <section className="panel lesson-outline"><div className="panel-kicker">LESSON STEPS</div>{lesson.sections.map((section, index) => <button type="button" key={section.section_id} className={index === activeLessonStep ? 'outline-current' : ''} aria-current={index === activeLessonStep ? 'step' : undefined} onClick={() => setActiveLessonStep(index)}><span>{String(index + 1).padStart(2, '0')}</span><span>{section.title}</span>{index === activeLessonStep && <span className="outline-dot" />}</button>)}</section>}
           {simulation && <section className="panel session-policy"><div className="panel-kicker"><Activity size={14} /> TRACE DETAILS</div><div className="policy-row"><span>Step</span><strong>{simulation.current_step} / {simulation.total_steps}</strong></div><div className="policy-row"><span>Worst case</span><strong>{simulation.complexity_metadata.time_worst}</strong></div><div className="policy-row"><span>Space</span><strong>{simulation.complexity_metadata.space}</strong></div><p className="policy-note">{simulation.complexity_metadata.notes}</p></section>}
           {session.misconceptions_observed.length > 0 && <section className="panel misconception-card"><div className="panel-kicker"><Lightbulb size={14} /> AREAS TO REVISIT</div>{session.misconceptions_observed.map((item) => <StatusPill key={item}>{pretty(item)}</StatusPill>)}</section>}
         </aside>
