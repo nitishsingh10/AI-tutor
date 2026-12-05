@@ -338,7 +338,7 @@ def test_ambiguous_absurd_and_unrelated_inputs_tell_user_to_come_back_to_topic(t
         "POST",
         f"/api/v1/sessions/{sid3}/messages/stream",
         headers=outage_headers,
-        json={"content": "Why do invisible butterflies wear polka dots on Tuesday?"},
+        json={"content": "Why do yellow bicycles sing opera underwater?"},
     ) as out_stream:
         out_events = _parse_sse("".join(out_stream.iter_text()))
     out_msg = out_events[-1][1]["tutor_message"]

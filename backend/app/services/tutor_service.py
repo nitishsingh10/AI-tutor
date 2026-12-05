@@ -94,17 +94,21 @@ _DSA_VOWELLESS_WHITELIST = {
     "arr", "mid", "low",
 }
 
-_DSA_OR_LEARNING_ANCHORS = (
-    "algorithm", "complexity", "big o", "time", "space", "trace", "step", "index", "indices",
-    "array", "sort", "search", "node", "edge", "tree", "graph", "loop", "while", "for",
-    "mid", "low", "high", "left", "right", "pointer", "target", "base case", "recurrence",
-    "invariant", "hint", "debug", "bug", "error", "overflow", "terminat", "pivot", "partition",
-    "merge", "heap", "stack", "queue", "dp", "memo", "tabulation", "greedy", "hash", "list",
-    "trie", "vertex", "vertices", "weight", "distance", "cycle", "path", "optimal", "subproblem",
-    "worst", "best", "average", "log", "iterate", "recurs", "one by one", "linear", "sorted",
-    "unsorted", "infinite", "element", "candidate", "half", "halving", "divide", "conquer",
-    "matrix", "grid", "string", "substring", "window", "parenthes", "disjoint", "union",
-    "code", "python", "javascript", "java", "cpp", "c++", "function", "return", "o(",
+_DSA_ANCHOR_RE = re.compile(
+    r"\b(?:algorithm\w*|complexity|big[\s-]o|time\s+complexity|space\s+complexity|"
+    r"worst\s+case|best\s+case|average\s+case|base\s+case|edge\s+case|empty\s+array|"
+    r"infinite\s+loop|loop\s+invariant|invariant\w*|one\s+by\s+one|dry\s+run|"
+    r"binary|search|mid|midpoint|low|high|pointer\w*|sorted|unsorted|halv\w*|"
+    r"recurs\w*|iterat\w*|overflow|terminat\w*|index|indices|array\w*|subarray\w*|"
+    r"subsequence\w*|substring\w*|linked\s+list|hash\s+(?:table|map|set)|"
+    r"heap|stack|queue|trie|graph\w*|vertex|vertices|edge|edges|node|nodes|"
+    r"pivot|partition|dp|dynamic\s+programming|memoiz\w*|tabulat\w*|greedy|backtrack\w*|"
+    r"bfs|dfs|dijkstra|bellman|floyd|kruskal|prim|knapsack|kadane|kmp|"
+    r"sliding\s+window|two\s+pointers|union\s+find|disjoint\s+set|topological|monotonic|"
+    r"logarithm\w*|asymptotic|debug\w*|hint\w*|trace\w*|simulat\w*|"
+    r"python|javascript|cpp|java|code|snippet)\b"
+    r"|o\(\s*(?:1|n|log\s*n|n\s*log\s*n|n\^2|v\s*\+\s*e)\s*\)",
+    re.IGNORECASE,
 )
 
 _DISTINCT_DSA_TOPICS: dict[str, tuple[str, ...]] = {
@@ -905,15 +909,15 @@ class TutorService:
         if code and code.strip():
             return True
         lower = content.lower()
-        scope_text = self._topic_scope_text(ctx)
+        title_text = str(ctx.get("topic_title", "")).lower()
         topic_words = [
             w
-            for w in re.findall(r"[a-z]{3,}", scope_text)
+            for w in re.findall(r"[a-z]{3,}", title_text)
             if w not in {"the", "and", "with", "for", "custom", "dsa", "topic", "from", "into", "that", "this"}
         ]
-        if any(w in lower for w in topic_words):
+        if any(re.search(rf"\b{re.escape(w)}\b", lower) for w in topic_words):
             return True
-        if any(anchor in lower for anchor in _DSA_OR_LEARNING_ANCHORS):
+        if _DSA_ANCHOR_RE.search(lower):
             return True
         return any(self._alias_in_text(lower, alias) for aliases in _DISTINCT_DSA_TOPICS.values() for alias in aliases)
 
