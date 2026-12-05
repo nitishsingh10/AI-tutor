@@ -1153,3 +1153,22 @@ a { color: inherit; text-decoration: none; }
   .sorting-scene-wrap, .sorting-scene-host { min-height: 210px; height: 210px; }
   .markdown-content > p, .markdown-content ul, .markdown-content ol { font-size: 13px; }
 }
+
+.graph-scene-wrap { display: grid; gap: 10px; min-height: 250px; padding: 14px; border: 1px solid #303a32; border-radius: 9px; background-color: #131814; background-image: linear-gradient(#212b23 1px, transparent 1px), linear-gradient(90deg, #212b23 1px, transparent 1px); background-size: 24px 24px; margin-bottom: 10px; }
+.graph-svg-stage { gap: 10px; }
+.graph-svg-stage svg { max-height: 245px; width: min(100%, 440px); }
+.graph-meta-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; width: 100%; font: 11px var(--mono); color: var(--ink-muted); }
+.graph-meta-strip > span { padding: 4px 9px; border: 1px solid #303a32; border-radius: 6px; background: #161c17; }
+.graph-meta-strip strong { color: var(--accent-bright); font-weight: 600; }
+.graph-badge-warn { color: var(--red) !important; border-color: #5b3832 !important; background: #261817 !important; }
+.graph-matrix-wrap { overflow-x: auto; width: 100%; display: flex; justify-content: center; }
+.graph-matrix-table { border-collapse: collapse; font-size: 11px; border: 1px solid #303a32; border-radius: 6px; background: #111612; }
+.graph-matrix-table th, .graph-matrix-table td { min-width: 30px; padding: 5px 8px; border: 1px solid #28322a; text-align: center; }
+.graph-matrix-table th { color: var(--cyan); background: #18201a; font-weight: 600; }
+.graph-matrix-table td { color: var(--ink); }
+.graph-matrix-table td.is-inf { color: var(--ink-soft); }
+.viz-stack-panel { display: grid; gap: 10px; align-content: center; width: 100%; }
+.viz-chip-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; color: var(--ink-muted); font-size: 12px; }
+.viz-chip { padding: 5px 10px; border: 1px solid #3a4a3d; border-radius: 6px; background: #1c241e; color: var(--accent-bright); }
+.viz-chip.muted { color: var(--ink-soft); }
+.dp-fallback-row { min-height: 150px; flex-wrap: wrap; }

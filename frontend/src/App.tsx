@@ -13,13 +13,13 @@ import {
 } from './api-v1';
 import { ApiError } from './api-v1';
 import MarkdownContent from './components/MarkdownContent';
+import SimulationStage from './components/SimulationStage';
 import type {
   ApiLanguage, CategorySummary, CodeRunResponse, LearningSession, LessonDetail, ProblemDetail,
   ProblemSummary, ProgressSummary, Recommendation, SimulationTrace, SubmissionResponse, TopicDetail,
   TopicSummary, TutorMessage, UserProfile,
 } from './types-v1';
 
-const ArrayScene3D = lazy(() => import('./components/ArrayScene3D'));
 const HeroTracePreview = lazy(() => import('./components/HeroTracePreview'));
 type Page = 'home' | 'explore' | 'workspace' | 'progress' | 'custom';
 const LANGUAGES: ApiLanguage[] = ['python', 'javascript', 'cpp', 'java'];
@@ -486,8 +486,6 @@ function WorkspacePage(props: {
   }
   if (!session) return <section className="workspace-empty"><div className="workspace-empty-icon"><BookOpen size={24} /></div><span className="eyebrow">Learning workspace</span><h1>Choose where to begin.</h1><p>Open a topic from the curriculum to start a session with the lesson tools it supports.</p><button className="button button-primary" type="button" onClick={props.onOpenTopicList}>Explore topics <ArrowRight size={14} /></button></section>;
   const currentFrame = simulation?.steps.find((item) => item.step_index === simulation.current_step);
-  const arrayValues = Array.isArray(simulation?.data_structure_state.array) ? simulation.data_structure_state.array : Array.isArray(simulation?.input.array) ? simulation.input.array : [];
-  const state = currentFrame?.state ?? simulation?.current_state ?? {};
   const isLessonComplete = Boolean(lesson && session.lessons_completed.includes(lesson.lesson_id));
   const progressPercent = isLessonComplete ? 100 : 0;
   return (
@@ -499,10 +497,10 @@ function WorkspacePage(props: {
       {lesson && <div className="lesson-progress-strip"><div><span>LESSON</span><strong>{lesson.title}</strong></div><div className="lesson-progress-track"><span style={{ width: `${isLessonComplete ? 100 : progressPercent}%` }} /></div><span>{isLessonComplete ? 'Complete' : `${lesson.estimated_minutes} min`}</span></div>}
       <div className="workspace-grid product-workspace-grid">
         <div className="workspace-primary product-workspace-primary">
-          {simulation && arrayValues.length > 0 && <section className="simulation-panel panel">
+          {simulation && <section className="simulation-panel panel">
             <div className="panel-header simulation-panel-header"><div className="simulation-heading"><div className="panel-icon"><Waypoints size={17} /></div><div><h2>Algorithm trace</h2><span>Backend-generated · deterministic</span></div></div><StatusPill>{simulation.current_step} / {simulation.total_steps} steps</StatusPill></div>
             <div className="simulation-stage">
-              {props.sceneUnavailable ? <div className="simulation-fallback-array" role="list" aria-label="Array values">{arrayValues.map((value, index) => <div key={index} className={`fallback-cell ${Number(state.mid) === index ? 'current' : ''} ${state.found === true && Number(state.mid) === index ? 'found' : ''}`} role="listitem"><strong>{String(value)}</strong><span>{index}</span></div>)}</div> : <Suspense fallback={<div className="scene-loading"><LoaderCircle className="spin" size={18} /> Preparing the scene…</div>}><ArrayScene3D values={arrayValues} state={state} onUnavailable={props.onSceneUnavailable} /></Suspense>}
+              <SimulationStage simulation={simulation} sceneUnavailable={props.sceneUnavailable} onSceneUnavailable={props.onSceneUnavailable} />
               <div className="simulation-caption"><span>{currentFrame?.operation_performed ? pretty(currentFrame.operation_performed) : simulation.completion_status === 'ready' ? 'Ready to begin' : 'Current step'}</span><p>{currentFrame?.explanation ?? (simulation.explanation || 'Advance the trace to inspect the algorithm state.')}</p></div>
             </div>
             <div className="simulation-controls"><button className="icon-button" type="button" aria-label="Previous trace step" disabled={busy || simulation.current_step <= 0} onClick={() => props.onStep('backward')}><ChevronLeft size={17} /></button><button className="button button-primary button-small" type="button" disabled={busy || simulation.current_step >= simulation.total_steps} onClick={() => props.onStep('forward')}><Play size={13} /> Step forward</button><input type="range" min="0" max={simulation.total_steps} value={simulation.current_step} onChange={(event) => props.onStep('goto', Number(event.target.value))} aria-label="Trace step" /><span className="trace-position">{simulation.current_step}/{simulation.total_steps}</span><span className="complexity-pill"><Gauge size={13} /> {simulation.complexity_metadata.time_worst}</span></div>
