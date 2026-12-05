@@ -1,10 +1,11 @@
-"""Google Gemini Free Tier provider implementation via REST API."""
+"""Google Gemini API provider implementation via REST API."""
 
 from __future__ import annotations
 
+import asyncio
 import json
 from collections.abc import AsyncIterator
-from typing import TypeVar
+from typing import Any, TypeVar
 
 import httpx
 from pydantic import BaseModel
@@ -13,6 +14,7 @@ from app.config import redact_secrets
 from app.providers.base import (
     AIProvider,
     ProviderAuthError,
+    ProviderError,
     ProviderResponseError,
     ProviderTimeoutError,
     ProviderUnavailableError,
@@ -26,6 +28,18 @@ from app.providers.http_utils import (
 T = TypeVar("T", bound=BaseModel)
 
 
+def _extract_candidate_text(parts: list[dict[str, Any]]) -> str:
+    """Join visible non-thought text parts returned by Gemini candidates."""
+    return "".join(
+        str(part["text"])
+        for part in parts
+        if isinstance(part, dict)
+        and isinstance(part.get("text"), str)
+        and part["text"]
+        and not part.get("thought")
+    )
+
+
 class GeminiProvider(AIProvider):
     """Async Gemini generateContent & SSE streaming provider using server-side API key."""
 
@@ -33,7 +47,7 @@ class GeminiProvider(AIProvider):
         self,
         *,
         api_key: str,
-        model: str = "gemini-3-flash-preview",
+        model: str = "gemini-3.5-flash",
         timeout_seconds: float = 25.0,
         max_retries: int = 2,
         client: httpx.AsyncClient | None = None,
@@ -123,7 +137,10 @@ class GeminiProvider(AIProvider):
 
             try:
                 data = resp.json()
-                text = data["candidates"][0]["content"]["parts"][0]["text"]
+                parts = data["candidates"][0]["content"]["parts"]
+                text = _extract_candidate_text(parts)
+                if not text:
+                    raise ValueError("Empty candidate parts")
             except (ValueError, KeyError, IndexError, TypeError) as exc:
                 raise ProviderResponseError(f"Unexpected Gemini payload: {exc}") from exc
 
@@ -180,8 +197,9 @@ class GeminiProvider(AIProvider):
                         raw = line[5:].strip()
                         try:
                             chunk = json.loads(raw)
-                            text = chunk["candidates"][0]["content"]["parts"][0]["text"]
-                            if isinstance(text, str) and text:
+                            parts = chunk["candidates"][0]["content"]["parts"]
+                            text = _extract_candidate_text(parts)
+                            if text:
                                 yield text
                         except (ValueError, KeyError, IndexError, TypeError):
                             continue
@@ -193,10 +211,25 @@ class GeminiProvider(AIProvider):
                     f"Gemini stream failed: {safe_msg}", retryable=True
                 ) from exc
 
+        async def _consume_with_retry(client: httpx.AsyncClient) -> AsyncIterator[str]:
+            attempt = 0
+            while True:
+                emitted = False
+                try:
+                    async for piece in _consume(client):
+                        emitted = True
+                        yield piece
+                    return
+                except ProviderError as exc:
+                    if emitted or not exc.retryable or attempt >= self._max_retries:
+                        raise
+                    await asyncio.sleep(0.5 * (2**attempt))
+                    attempt += 1
+
         if self._external_client is not None:
-            async for piece in _consume(self._external_client):
+            async for piece in _consume_with_retry(self._external_client):
                 yield piece
         else:
             async with httpx.AsyncClient(timeout=self._timeout_seconds) as client:
-                async for piece in _consume(client):
+                async for piece in _consume_with_retry(client):
                     yield piece

@@ -16,6 +16,7 @@ from app.providers.base import (
     ProviderTimeoutError,
     ProviderUnavailableError,
 )
+from app.providers.gemini import GeminiProvider
 from app.providers.http_utils import validate_structured_output
 from app.providers.mistral import MistralProvider
 from tests.conftest import ScriptedMockProvider
@@ -119,8 +120,74 @@ def test_provider_outage_triggers_transparent_fallback_and_secrets_never_leak():
 
 
 def test_secret_redaction_helper():
-    raw = "Authorization: Bearer my-secret-token-xyz key=AIzaSySecretKey1234567890"
+    raw = (
+        "Authorization: Bearer my-secret-token-xyz "
+        "key=AIzaSySecretKey1234567890 "
+        "x-goog-api-key=AQ.Ab8RN6DummySecretKeyExample123456789"
+    )
     redacted = redact_secrets(raw, ["my-secret-token-xyz"])
     assert "my-secret-token-xyz" not in redacted
     assert "AIzaSySecretKey1234567890" not in redacted
+    assert "AQ.Ab8RN6DummySecretKeyExample123456789" not in redacted
     assert "[REDACTED]" in redacted
+
+
+def test_gemini_provider_structured_and_stream_skip_thought_parts_and_redact_keys():
+    import asyncio
+
+    stream_attempts = {"count": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith(":streamGenerateContent"):
+            stream_attempts["count"] += 1
+            if stream_attempts["count"] == 1:
+                return httpx.Response(503, text="high demand")
+            sse_body = (
+                'data: {"candidates":[{"content":{"parts":[{"text":"Internal thinking","thought":true}]}}]}\n\n'
+                'data: {"candidates":[{"content":{"parts":[{"text":"Binary search "}]}}]}\n\n'
+                'data: {"candidates":[{"content":{"parts":[{"text":"halves the sorted range."}]}}]}\n\n'
+            )
+            return httpx.Response(200, text=sse_body, headers={"Content-Type": "text/event-stream"})
+        return httpx.Response(
+            200,
+            json={
+                "candidates": [
+                    {
+                        "content": {
+                            "parts": [
+                                {"text": "Thinking step...", "thought": True},
+                                {
+                                    "text": json.dumps(
+                                        {"message": "Check the midpoint first.", "contains_clue": True}
+                                    )
+                                },
+                            ]
+                        }
+                    }
+                ]
+            },
+        )
+
+    async def _run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            provider = GeminiProvider(
+                api_key="AQ.Ab8RN6DummySecretKeyExample123456789",
+                model="gemini-3.5-flash",
+                max_retries=1,
+                client=client,
+            )
+            structured = await provider.generate_structured(
+                system_prompt="sys",
+                user_prompt="usr",
+                response_model=LLMTutorPayload,
+            )
+            assert structured.message == "Check the midpoint first."
+
+            chunks = [
+                piece
+                async for piece in provider.stream_text(system_prompt="sys", user_prompt="usr")
+            ]
+            assert "".join(chunks) == "Binary search halves the sorted range."
+            assert stream_attempts["count"] == 2
+
+    asyncio.run(_run())

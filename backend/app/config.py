@@ -13,6 +13,7 @@ _SECRET_PATTERNS = [
     re.compile(r"(Bearer\s+)[A-Za-z0-9._\-]{8,}", re.IGNORECASE),
     re.compile(r"(key|token|secret|password)=([^&\s]+)", re.IGNORECASE),
     re.compile(r"AIza[0-9A-Za-z\-_]{20,}"),
+    re.compile(r"AQ\.[0-9A-Za-z._\-]{20,}"),
     re.compile(r"mstrl_[0-9A-Za-z\-_]{10,}"),
 ]
 
@@ -67,14 +68,14 @@ class Settings(BaseSettings):
     app_env: Literal["development", "test", "production"] = "development"
     enable_swagger_docs: bool = True
 
-    ai_provider: Literal["mistral", "gemini", "openai_compat", "mock"] = "mistral"
+    ai_provider: Literal["mistral", "gemini", "openai_compat", "mock"] = "gemini"
 
     mistral_api_key: str = Field(default="", repr=False)
     mistral_base_url: str = "https://api.mistral.ai/v1"
     mistral_model: str = "mistral-small-latest"
 
     gemini_api_key: str = Field(default="", repr=False)
-    gemini_model: str = "gemini-3-flash-preview"
+    gemini_model: str = "gemini-3.5-flash"
 
     openai_compat_api_key: str = Field(default="", repr=False)
     openai_compat_base_url: str = "http://localhost:11434/v1"

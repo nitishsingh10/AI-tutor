@@ -29,10 +29,11 @@ Key environment variables (server-side only):
 
 | Variable | Default | Description |
 |---|---|---|
-| `AI_PROVIDER` | `mistral` | `mistral` \| `gemini` \| `openai_compat` \| `mock` (use `mock` for key-free frontend dev) |
-| `MISTRAL_API_KEY` | `""` | Mistral API key (or leave blank for local self-hosted endpoint) |
-| `MISTRAL_BASE_URL` | `https://api.mistral.ai/v1` | Mistral or OpenAI-compatible inference base URL |
-| `MISTRAL_MODEL` | `mistral-small-latest` | Model identifier |
+| `AI_PROVIDER` | `gemini` | `gemini` \| `mistral` \| `openai_compat` \| `mock` (use `mock` for key-free frontend dev) |
+| `GEMINI_API_KEY` | `""` | Google Gemini API key (server-side `.env` only) |
+| `GEMINI_MODEL` | `gemini-3.5-flash` | Gemini model identifier |
+| `MISTRAL_API_KEY` | `""` | Optional Mistral API key |
+| `MISTRAL_BASE_URL` | `https://api.mistral.ai/v1` | Optional Mistral / OpenAI-compatible base URL |
 | `DATABASE_URL` | `sqlite:///./ai_tutor.db` | SQLite (dev) or PostgreSQL e.g. `postgresql+psycopg://user:pass@localhost:5432/ai_tutor` |
 | `CODE_EXECUTION_MODE` | `disabled` | `disabled` (safe default) \| `docker` (container isolation) \| `local_restricted` (trusted dev/test only) |
 | `AUTH_SECRET_KEY` | `dev-only-...` | Replace with strong secret in production |
