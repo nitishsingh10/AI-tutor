@@ -1,7 +1,7 @@
 {
   "success": true,
   "data": {
-    "assessment_id": "asmt_b169cd377bc9",
+    "assessment_id": "asmt_df370745c339",
     "topic_id": "binary_search",
     "status": "completed",
     "overall_score": 1.0,
@@ -67,11 +67,11 @@
       }
     ],
     "recommended_next_step": "Try solving a practice coding problem for this topic to consolidate mastery.",
-    "completed_at": "2026-12-05T07:57:18.428332Z"
+    "completed_at": "2026-12-05T10:16:31.896426Z"
   },
   "meta": {
-    "request_id": "req_2a52b49669ee",
-    "timestamp": "2026-12-05T07:57:18Z",
+    "request_id": "req_cbfbb607da6f",
+    "timestamp": "2026-12-05T10:16:31Z",
     "pagination": null
   }
 }

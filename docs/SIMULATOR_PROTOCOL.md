@@ -4,14 +4,14 @@ The simulator engine produces deterministic, step-by-step execution traces compl
 
 ## 1. Supported Algorithms (`algorithm_id` / `topic_id`)
 
-27 deterministic simulators are implemented across all 16 requested algorithm families:
+36 deterministic simulators are implemented across all requested algorithm families:
 - **Searching:** `binary_search` *(reference)*, `linear_search`, `lower_upper_bound`
 - **Arrays & Windows:** `two_pointers`, `sliding_window`
 - **Sorting:** `bubble_sort`, `selection_sort`, `insertion_sort`, `merge_sort`, `quick_sort`
 - **Stacks & Queues:** `stacks`, `queues`, `expression_evaluation`
 - **Linked Lists:** `singly_linked_lists`, `linked_list_insertion_deletion`, `linked_list_reversal`
 - **Trees:** `preorder_traversal` (also mapped to `tree_dfs`), `inorder_traversal`, `postorder_traversal`, `level_order_traversal`
-- **Graphs:** `graph_bfs`, `graph_dfs`
+- **Graphs & DSU:** `graph_bfs`, `graph_dfs`, `connected_components`, `graph_cycle_detection`, `topological_sorting`, `dijkstras_algorithm`, `bellman_ford`, `floyd_warshall`, `prims_algorithm`, `kruskals_algorithm`, `union_find` (mapped to `union_find`, `graph_dsu`, `disjoint_set_union`)
 - **Recursion & DP:** `recursion`, `dp_1d` (`dp_climbing_stairs`), `coin_change`, `knapsack`, `dp_2d`
 
 ## 2. Common Trace Schema (`SimulationTraceResponse`)
@@ -57,7 +57,7 @@ Every simulation endpoint (`POST /simulations`, `GET /simulations/{id}`, `POST /
 | `queue` | `{ queue: (int \| string)[] }` | `queues` |
 | `linked_list` | `{ nodes: int[], next_ptrs: int[] }` | `singly_linked_lists`, `linked_list_insertion_deletion`, `linked_list_reversal` |
 | `tree_dfs` | `{ nodes: TreeNode[], edges: [id, id][], visited: id[], stack?: id[], queue?: id[] }` | `preorder_traversal`, `inorder_traversal`, `postorder_traversal`, `level_order_traversal` |
-| `graph_bfs` | `{ nodes: GraphNode[], edges: [id, id][], visited: id[], queue?: id[], stack?: id[] }` | `graph_bfs`, `graph_dfs` |
+| `graph_bfs` | `{ nodes: GraphNode[], edges: [id, id][], visited: id[], queue?: id[], stack?: id[], edge_weights?: Record<string, number>, distances?: Record<string, number \| null>, mst_edges?: [id, id, number][], table?: (number \| null)[][] }` | `graph_bfs`, `graph_dfs`, `connected_components`, `graph_cycle_detection`, `topological_sorting`, `dijkstras_algorithm`, `bellman_ford`, `floyd_warshall`, `prims_algorithm`, `kruskals_algorithm`, `union_find` |
 | `call_stack` | `{ call_stack: string[] }` | `recursion` |
 | `dp_table` | `{ dp: (number \| null)[], active_index: number \| null, dependencies: number[] }` | `dp_1d`, `coin_change` |
 | `dp_2d_table` | `{ table: number[][], active_cell: [number, number] }` | `knapsack`, `dp_2d` |

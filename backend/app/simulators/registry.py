@@ -5,6 +5,17 @@ from __future__ import annotations
 from app.core.errors import CapabilityUnsupportedError
 from app.simulators.arrays_windows import SlidingWindowSimulator, TwoPointersSimulator
 from app.simulators.base import AlgorithmSimulator
+from app.simulators.graphs import (
+    BellmanFordSimulator,
+    ConnectedComponentsSimulator,
+    DijkstrasSimulator,
+    FloydWarshallSimulator,
+    GraphCycleDetectionSimulator,
+    KruskalsMSTSimulator,
+    PrimsMSTSimulator,
+    TopologicalSortSimulator,
+    UnionFindSimulator,
+)
 from app.simulators.linear_structures import (
     ExpressionEvaluationSimulator,
     LinkedListOperationsSimulator,
@@ -91,6 +102,15 @@ def create_default_simulator_registry() -> SimulatorRegistry:
         TreeTraversalSimulator("level_order"),
         GraphBFSSimulator(),
         GraphDFSSimulator(),
+        ConnectedComponentsSimulator(),
+        GraphCycleDetectionSimulator(),
+        TopologicalSortSimulator(),
+        DijkstrasSimulator(),
+        BellmanFordSimulator(),
+        FloydWarshallSimulator(),
+        PrimsMSTSimulator(),
+        KruskalsMSTSimulator(),
+        UnionFindSimulator(),
         RecursionSimulator(),
         DPClimbingStairsSimulator(),
         DPCoinChangeSimulator(),

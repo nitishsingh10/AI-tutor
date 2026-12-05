@@ -1,7 +1,7 @@
 {
   "success": true,
   "data": {
-    "simulation_id": "sim_ed7c8d918988",
+    "simulation_id": "sim_290b8f12033e",
     "algorithm_id": "binary_search",
     "topic_id": "binary_search",
     "viz_type": "binary_search",
@@ -290,12 +290,12 @@
       }
     ],
     "is_deterministic": true,
-    "created_at": "2026-12-05T07:57:18.413897Z",
-    "updated_at": "2026-12-05T07:57:18.413899Z"
+    "created_at": "2026-12-05T10:16:31.883805Z",
+    "updated_at": "2026-12-05T10:16:31.883806Z"
   },
   "meta": {
-    "request_id": "req_01722a28d501",
-    "timestamp": "2026-12-05T07:57:18Z",
+    "request_id": "req_adc22709d7ed",
+    "timestamp": "2026-12-05T10:16:31Z",
     "pagination": null
   }
 }

@@ -1,4 +1,4 @@
-"""Tests for all 27 deterministic simulators, step/reset APIs, input validation, and verification correctness."""
+"""Tests for all 36 deterministic simulators, step/reset APIs, input validation, and verification correctness."""
 
 from fastapi.testclient import TestClient
 
@@ -86,3 +86,69 @@ def test_generic_and_custom_modules_do_not_falsely_report_verified_true():
     custom = create_custom_dsa_module("Explain Dijkstra's algorithm on a weighted graph.", "Dijkstra")
     res_custom = custom.verify_claims({"anything": 123})
     assert res_custom["verified"] is False
+
+
+def test_graph_simulators_weighted_dag_mst_components_and_validation(tmp_path):
+    app = make_v1_app(tmp_path)
+    client = TestClient(app)
+    _, headers = auth_guest(client)
+
+    # Dijkstra rejects negative weights explicitly
+    neg = client.post(
+        "/api/v1/simulations",
+        headers=headers,
+        json={
+            "topic_id": "dijkstras_algorithm",
+            "input_data": {"nodes": ["A", "B"], "edges": [["A", "B", -3]], "start": "A"},
+        },
+    )
+    assert neg.status_code == 422
+    assert neg.json()["error"]["code"] == "VALIDATION_ERROR"
+
+    # Dijkstra shortest weighted distances
+    dij = client.post("/api/v1/simulations", headers=headers, json={"topic_id": "dijkstras_algorithm"}).json()["data"]
+    assert dij["steps"][-1]["variables"]["distances"] == {"A": 0, "B": 3, "C": 2, "D": 8, "E": 10}
+
+    # Bellman-Ford handles negative edge A->B(4)->C(-2)->D(3) = 5 and confirms no negative cycle
+    bf = client.post("/api/v1/simulations", headers=headers, json={"topic_id": "bellman_ford"}).json()["data"]
+    assert bf["steps"][-1]["variables"]["distances"]["D"] == 5
+    assert bf["steps"][-1]["variables"]["negative_cycle"] is False
+
+    # Bellman-Ford detects negative cycle cleanly
+    bf_neg = client.post(
+        "/api/v1/simulations",
+        headers=headers,
+        json={
+            "topic_id": "bellman_ford",
+            "input_data": {
+                "nodes": ["A", "B", "C"],
+                "edges": [["A", "B", 1], ["B", "C", -2], ["C", "B", -2]],
+                "start": "A",
+            },
+        },
+    ).json()["data"]
+    assert bf_neg["steps"][-1]["variables"]["negative_cycle"] is True
+
+    # Topological Sort (Kahn's BFS)
+    topo = client.post("/api/v1/simulations", headers=headers, json={"topic_id": "topological_sorting"}).json()["data"]
+    assert topo["steps"][-1]["variables"]["is_valid_dag"] is True
+    assert topo["steps"][-1]["variables"]["order"] == ["A", "B", "C", "D", "E", "F"]
+
+    # Connected Components & Cycle Detection
+    cc = client.post("/api/v1/simulations", headers=headers, json={"topic_id": "connected_components"}).json()["data"]
+    assert cc["steps"][-1]["variables"]["component_count"] == 2
+    cyc = client.post("/api/v1/simulations", headers=headers, json={"topic_id": "graph_cycle_detection"}).json()["data"]
+    assert cyc["steps"][-1]["variables"]["cycle_detected"] is True
+
+    # Prim & Kruskal agree on exact MST weight = 9
+    prim = client.post("/api/v1/simulations", headers=headers, json={"topic_id": "prims_algorithm"}).json()["data"]
+    kruskal = client.post("/api/v1/simulations", headers=headers, json={"topic_id": "kruskals_algorithm"}).json()["data"]
+    assert prim["steps"][-1]["variables"]["total_weight"] == 9
+    assert kruskal["steps"][-1]["variables"]["total_weight"] == 9
+
+    # Floyd-Warshall & Union-Find (via graph_dsu alias)
+    fw = client.post("/api/v1/simulations", headers=headers, json={"topic_id": "floyd_warshall"}).json()["data"]
+    assert fw["steps"][-1]["variables"]["matrix"][0] == [0, 3, 5, 6]
+    dsu = client.post("/api/v1/simulations", headers=headers, json={"topic_id": "graph_dsu"}).json()["data"]
+    assert dsu["steps"][-1]["variables"]["components"] == 2
+    assert dsu["steps"][-1]["variables"]["result"] is False

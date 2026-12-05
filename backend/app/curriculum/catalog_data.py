@@ -934,29 +934,51 @@ TOPICS: list[TopicDef] = [
     # =========================================================================
     # J. Graphs
     # =========================================================================
-    _catalog(
+    _guided(
         "graph_fundamentals", "graphs", "Graph Fundamentals",
         "Vertices, edges, directed vs undirected, weighted vs unweighted, cycles, degrees, and connectivity.",
         "intermediate", "Conceptual", "Conceptual", 20, 1,
-        prerequisites=("tree_fundamentals",), tags=("graphs", "terminology"),
+        prerequisites=("tree_fundamentals",),
+        objectives=(
+            "Distinguish directed vs undirected graphs, weighted vs unweighted edges, and simple cycles vs DAGs.",
+            "Relate vertex in-degree/out-degree sums to total edge count |E|.",
+        ),
+        tags=("graphs", "terminology"),
+        has_practice=False,
     ),
-    _catalog(
+    _guided(
         "graph_representation", "graphs", "Graph Representation",
         "Choose between adjacency matrices, adjacency lists, and edge lists based on density and operations.",
         "intermediate", "Trade-offs", "O(V^2) vs O(V+E)", 20, 2,
-        prerequisites=("graph_fundamentals",), tags=("graphs", "representation"),
+        prerequisites=("graph_fundamentals",),
+        objectives=(
+            "Compare memory and query trade-offs of Adjacency Matrix, Adjacency List, and Edge List.",
+            "Choose the right graph layout for sparse vs dense graph algorithms.",
+        ),
+        tags=("graphs", "representation"),
+        has_practice=False,
     ),
-    _catalog(
+    _guided(
         "adjacency_matrix", "graphs", "Adjacency Matrix",
         "Represent edges in a V x V matrix for O(1) edge existence checks at O(V^2) memory cost.",
         "intermediate", "O(1) edge check", "O(V^2)", 15, 3,
-        prerequisites=("graph_representation", "multidimensional_arrays"), tags=("matrix", "dense-graph"),
+        prerequisites=("graph_representation", "multidimensional_arrays"),
+        objectives=(
+            "Construct a symmetric or directed V x V edge matrix from edge lists.",
+            "Analyze O(1) edge lookup vs O(V) neighbor enumeration cost.",
+        ),
+        tags=("matrix", "dense-graph"),
     ),
-    _catalog(
+    _guided(
         "adjacency_list", "graphs", "Adjacency List",
         "Store neighbor lists per vertex for O(V + E) space and optimal sparse graph traversal.",
         "intermediate", "O(deg(v)) neighbors", "O(V + E)", 15, 4,
-        prerequisites=("graph_representation", "arrays"), tags=("adjacency-list", "sparse-graph"),
+        prerequisites=("graph_representation", "arrays"),
+        objectives=(
+            "Build O(V + E) neighbor lists for sparse graphs.",
+            "Traverse outgoing edges in O(deg(v)) time without scanning empty slots.",
+        ),
+        tags=("adjacency-list", "sparse-graph"),
     ),
     _full(
         "graph_bfs", "graphs", "Breadth-First Search (BFS)",
@@ -982,19 +1004,29 @@ TOPICS: list[TopicDef] = [
         ),
         tags=("graph", "dfs", "backtracking"),
     ),
-    _catalog(
+    _full(
         "connected_components", "graphs", "Connected Components",
         "Count and label disconnected subgraphs in undirected graphs using repeated BFS/DFS or Union-Find.",
         "intermediate", "O(V + E)", "O(V)", 20, 7,
-        prerequisites=("graph_bfs", "graph_dfs"), tags=("components",),
+        prerequisites=("graph_bfs", "graph_dfs"),
+        objectives=(
+            "Sweep unvisited vertices to partition an undirected graph into connected components.",
+            "Trace component labeling across BFS/DFS seeds.",
+        ),
+        tags=("components",),
     ),
-    _catalog(
+    _full(
         "graph_cycle_detection", "graphs", "Cycle Detection in Graphs",
         "Detect cycles in undirected graphs (parent tracking) vs directed graphs (3-color recursion stack).",
         "intermediate", "O(V + E)", "O(V)", 25, 8,
-        prerequisites=("graph_dfs",), tags=("cycle-detection", "directed-graph"),
+        prerequisites=("graph_dfs",),
+        objectives=(
+            "Distinguish back edges (cycles) from cross/forward edges using 3-color DFS states.",
+            "Explain why undirected parent tracking differs from directed recursion-stack tracking.",
+        ),
+        tags=("cycle-detection", "directed-graph"),
     ),
-    _guided(
+    _full(
         "topological_sorting", "graphs", "Topological Sorting",
         "Order vertices of a DAG linearly so every directed edge u -> v puts u before v (Kahn's BFS or DFS postorder).",
         "intermediate", "O(V + E)", "O(V)", 25, 9,
@@ -1005,13 +1037,19 @@ TOPICS: list[TopicDef] = [
         ),
         tags=("dag", "topological-sort", "kahns"),
     ),
-    _catalog(
+    _guided(
         "shortest_path", "graphs", "Shortest Path Overview",
         "Select BFS (unweighted), Dijkstra (non-negative weights), Bellman-Ford (negative weights), or Floyd-Warshall (all-pairs).",
         "intermediate", "Algorithm dependent", "O(V) .. O(V^2)", 20, 10,
-        prerequisites=("graph_bfs",), tags=("shortest-path",),
+        prerequisites=("graph_bfs",),
+        objectives=(
+            "Select the optimal shortest-path algorithm based on edge weights, negative edges, and source count.",
+            "Contrast edge relaxation strategies across BFS, Dijkstra, Bellman-Ford, and Floyd-Warshall.",
+        ),
+        tags=("shortest-path",),
+        has_practice=False,
     ),
-    _guided(
+    _full(
         "dijkstras_algorithm", "graphs", "Dijkstra's Algorithm",
         "Greedily relax shortest distances from a source in graphs with non-negative edge weights using a min-heap.",
         "intermediate", "O((V + E) log V)", "O(V + E)", 30, 11,
@@ -1022,47 +1060,83 @@ TOPICS: list[TopicDef] = [
         ),
         tags=("dijkstra", "shortest-path", "greedy"),
     ),
-    _catalog(
+    _full(
         "bellman_ford", "graphs", "Bellman-Ford",
         "Relax all E edges V - 1 times to handle negative weights and detect negative-weight cycles.",
         "advanced", "O(V * E)", "O(V)", 25, 12,
-        prerequisites=("dijkstras_algorithm",), tags=("bellman-ford", "negative-weights"),
+        prerequisites=("dijkstras_algorithm",),
+        objectives=(
+            "Trace V - 1 relaxation passes across directed edges with negative weights.",
+            "Use the V-th verification pass to prove presence of reachable negative cycles.",
+        ),
+        tags=("bellman-ford", "negative-weights"),
     ),
-    _catalog(
+    _full(
         "floyd_warshall", "graphs", "Floyd-Warshall",
         "Dynamic programming over intermediate vertices k to find all-pairs shortest paths in O(V^3).",
         "advanced", "O(V^3)", "O(V^2)", 25, 13,
-        prerequisites=("shortest_path", "dp_2d"), tags=("floyd-warshall", "all-pairs"),
+        prerequisites=("shortest_path", "dp_2d"),
+        objectives=(
+            "Apply the DP state transition dist[i][j] = min(dist[i][j], dist[i][k] + dist[k][j]).",
+            "Check negative diagonal entries dist[i][i] < 0 for negative cycles.",
+        ),
+        tags=("floyd-warshall", "all-pairs"),
     ),
-    _catalog(
+    _guided(
         "minimum_spanning_trees", "graphs", "Minimum Spanning Trees",
         "Connect all vertices of a weighted undirected graph with V - 1 edges of minimum total weight.",
         "intermediate", "O(E log V)", "O(V + E)", 20, 14,
-        prerequisites=("connected_components", "greedy_fundamentals"), tags=("mst",),
+        prerequisites=("connected_components", "greedy_fundamentals"),
+        objectives=(
+            "Explain the Cut Property that proves both Prim's and Kruskal's greedy choices optimal.",
+            "Compare Prim's vertex-centric heap approach vs Kruskal's edge-centric DSU approach.",
+        ),
+        tags=("mst",),
+        has_practice=False,
     ),
-    _catalog(
+    _full(
         "prims_algorithm", "graphs", "Prim's Algorithm",
         "Grow a minimum spanning tree from a starting vertex by always picking the cheapest frontier edge.",
         "advanced", "O((V + E) log V)", "O(V + E)", 25, 15,
-        prerequisites=("minimum_spanning_trees", "min_heap"), tags=("prim", "mst"),
+        prerequisites=("minimum_spanning_trees", "min_heap"),
+        objectives=(
+            "Trace greedy min-heap frontier expansion from a start vertex.",
+            "Skip edges whose target vertex is already inside the growing MST.",
+        ),
+        tags=("prim", "mst"),
     ),
-    _catalog(
+    _full(
         "kruskals_algorithm", "graphs", "Kruskal's Algorithm",
         "Sort all edges by weight and greedily add non-cycle edges using Union-Find.",
         "advanced", "O(E log E)", "O(V)", 25, 16,
-        prerequisites=("minimum_spanning_trees", "union_find"), tags=("kruskal", "mst"),
+        prerequisites=("minimum_spanning_trees", "union_find"),
+        objectives=(
+            "Sort weighted edges globally and check endpoints with Disjoint Set Union.",
+            "Reject cycle-forming edges until V - 1 MST edges connect all vertices.",
+        ),
+        tags=("kruskal", "mst"),
     ),
-    _catalog(
+    _full(
         "graph_dsu", "graphs", "Disjoint Set Union (Graphs)",
         "Track connected components dynamically under edge additions in near-constant amortized time.",
         "intermediate", "O(alpha(n)) amortized", "O(n)", 20, 17,
-        prerequisites=("connected_components",), tags=("dsu", "components"),
+        prerequisites=("connected_components",),
+        objectives=(
+            "Maintain dynamic graph connectivity across streaming edge unions and queries.",
+            "Trace parent pointers and component counts under union/find.",
+        ),
+        tags=("dsu", "components"),
     ),
-    _catalog(
+    _full(
         "union_find", "graphs", "Union Find",
         "Implement find with path compression and union by rank/size for O(alpha(n)) connectivity operations.",
         "intermediate", "O(alpha(n)) amortized", "O(n)", 25, 18,
-        prerequisites=("graph_dsu",), tags=("union-find", "path-compression"),
+        prerequisites=("graph_dsu",),
+        objectives=(
+            "Implement find(x) with path compression and union(a, b) by rank.",
+            "Analyze why flat trees give O(alpha(n)) amortized query performance.",
+        ),
+        tags=("union-find", "path-compression"),
     ),
 
     # =========================================================================
@@ -1331,7 +1405,7 @@ TOPICS: list[TopicDef] = [
         "advanced", "O(n log n) build · O(1) RMQ", "O(n log n)", 25, 6,
         prerequisites=("dp_2d", "math_foundations_dsa"), tags=("sparse-table", "rmq"),
     ),
-    _guided(
+    _full(
         "disjoint_set_union", "tries_advanced", "Disjoint Set Union (DSU)",
         "Maintain dynamic disjoint sets with path compression and union by rank in O(alpha(n)) amortized time.",
         "intermediate", "O(alpha(n)) amortized", "O(n)", 25, 7,

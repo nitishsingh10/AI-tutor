@@ -24,7 +24,7 @@ uv sync --dev
 AI_PROVIDER=mock CODE_EXECUTION_MODE=local_restricted uv run uvicorn app.main:app --reload --port 8000
 ```
 
-- On startup, SQLite (`./ai_tutor.db`) is automatically initialized and seeded with 14 categories, 142 DSA topics, 207 prerequisite links, 47 structured lessons, and 45 practice problems (122 test cases).
+- On startup, SQLite (`./ai_tutor.db`) is automatically initialized and seeded with 14 categories, 142 DSA topics, 207 prerequisite links, 61 structured lessons, and 55 practice problems (142 test cases).
 - For production or untrusted traffic, keep `CODE_EXECUTION_MODE=disabled` (safe default) or configure `CODE_EXECUTION_MODE=docker` with `backend/Dockerfile.sandbox`.
 
 ---
@@ -877,9 +877,9 @@ Use `meta.pagination.has_next` and `meta.pagination.total_pages` to render pagin
 
 - **Live Fixture Examples:** See [`docs/examples/`](./examples/) (`topic_response.json`, `create_session.json`, `tutor_message.json`, `simulation_trace.json`, `assessment_result.json`, `tutor_stream_events.txt`).
 - **Curriculum Completeness Honesty:**
-  - `implementation_status: "full"` (27 topics, led by `binary_search`): Full lesson + simulator + practice + assessment.
-  - `implementation_status: "guided"` (20 topics): Structured lesson + assessment + practice (where applicable); `capabilities.simulator` is `false`.
-  - `implementation_status: "catalog_only"` (95 topics): Discoverable with prerequisites/objectives and AI tutor Q&A; `capabilities.lesson`, `simulator`, `practice_problems`, and `assessment` are `false`.
+  - `implementation_status: "full"` (38 topics, led by `binary_search`): Full lesson + simulator + practice + assessment.
+  - `implementation_status: "guided"` (23 topics): Structured lesson + assessment + practice (where applicable); `capabilities.simulator` is `false`.
+  - `implementation_status: "catalog_only"` (81 topics): Discoverable with prerequisites/objectives and AI tutor Q&A; `capabilities.lesson`, `simulator`, `practice_problems`, and `assessment` are `false`.
 - **Code Execution Limitations:**
   - Default `CODE_EXECUTION_MODE=disabled` safely disables arbitrary code execution (`503 EXECUTION_UNAVAILABLE` on `/code/run` & `/code/submit`, `status: "evaluation_unavailable"` on `/problems/{id}/submissions`) unless container isolation (`docker`) or trusted local development (`local_restricted`) is configured.
 - **No WebSockets:** Only REST + POST SSE are supported.
