@@ -13,6 +13,7 @@ _SECRET_PATTERNS = [
     re.compile(r"(Bearer\s+)[A-Za-z0-9._\-]{8,}", re.IGNORECASE),
     re.compile(r"(key|token|secret|password)=([^&\s]+)", re.IGNORECASE),
     re.compile(r"AIza[0-9A-Za-z\-_]{20,}"),
+    re.compile(r"mstrl_[0-9A-Za-z\-_]{10,}"),
 ]
 
 
