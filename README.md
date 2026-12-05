@@ -1,107 +1,110 @@
-# Teach, Don’t Tell — AI Programming Learning Companion
+# AI Tutor — DSA Learning Platform
 
-An extensible, Socratic AI Programming Learning Companion built around the guiding principle:
+An intelligent, Socratic Data Structures and Algorithms (DSA) learning platform backend built with **Python 3.13**, **FastAPI**, **SQLAlchemy**, **Alembic**, and **Mistral / Gemini / OpenAI-compatible AI providers**.
 
-> **AI decides how to teach. Verified logic determines what is correct. The policy engine determines what is allowed. The visual engine makes the reasoning observable.**
-
----
-
-## Project Description (<= 150 Words)
-
-Teach, Don’t Tell is an AI-powered Programming Learning Companion that guides learners to understand Binary Search rather than prematurely giving away answers. A backend Learning Orchestrator grounds Generative AI assessment and Socratic tutoring strictly in the official Concept Card. Learner explanations are evaluated across conceptual checkpoints and common misconceptions, then checked against a deterministic Binary Search simulator with risk-based secondary critique for ambiguous cases. A deterministic Tutoring Policy Engine enforces the 3-turn limit, 2-hint progression, 1 neutral clarification cap, Show Solution rules, prompt-injection defense, and 3 understanding labels (*Demonstrated Understanding*, *Developing*, *Getting Started*) plus one personalized next-step recommendation. A spoiler-safe interactive React visualiser aligns every step with the deterministic trace and hint policy, while modular contracts (`LearningModule`, `AIProvider`, `KnowledgeRetriever`) allow future programming concepts to plug in without rewriting the core engine.
-
-*(141 words)*
+> **Guiding Principle:** AI decides how to teach. Deterministic simulators and test harnesses determine what is correct. Strict ownership, validation, and sandbox boundaries protect the system.
 
 ---
 
-## Technology Stack
+## Key Capabilities
 
-- **Backend**: Python 3.13, FastAPI, Pydantic v2, `httpx`, `uvicorn`, `uv`
-- **Frontend**: React 19, TypeScript, Vite, Lucide Icons, Vitest + Testing Library
-- **AI Providers (Server-Side Only)**:
-  - `MistralProvider` (`https://api.mistral.ai/v1` or self-hosted OpenAI-compatible Mistral endpoint)
-  - `GeminiProvider` (Google AI Studio free-tier models)
-  - `OpenAICompatChatProvider` (Ollama / vLLM / local or free-tier VM inference)
-  - Clearly labelled emergency fallback only when the configured provider is unavailable
-
----
-
-## Architecture Overview
-
-See [docs/architecture.md](docs/architecture.md) and [docs/traceability-matrix.md](docs/traceability-matrix.md) for full details.
-
-1. **Concept & Knowledge Layer (`backend/app/modules/`)**:
-   - `LearningModule` contract + `ModuleRegistry` (`binary_search` locked active for competition).
-   - `StructuredSectionRetriever` retrieves section-tagged Concept Card chunks with strict `module_id` allowlist and explicit separation from untrusted `<learner_submission>` input.
-2. **Multi-Stage Assessment & Verification (`backend/app/engines/assessment.py`, `simulator.py`)**:
-   - **Stage 1–2**: Input safety guard (`InputGuard`) + structured JSON AI evaluation identifying correctness, completeness, checkpoints, and misconceptions (`linear_scan`, `mid_calculation_error`, `low_update_error`, `high_update_error`, `incomplete_trace_omission`, etc.).
-   - **Stage 3**: Deterministic `verify_binary_search_claims` checks numeric claims (`low`, `high`, `mid` sequence, `array[mid]`, boundary updates, final index `5`, `3` inspected) against the reference simulator.
-   - **Stage 4**: Risk-based independent critique pass escalates only when confidence is low or AI/simulator signals conflict.
-3. **Deterministic Tutoring Policy Engine (`backend/app/policy/engine.py`)**:
-   - Pure state machine enforcing:
-     - **Max 3 learner turns** (every submission consumes a turn, including empty, off-topic, prompt-injection, and Show Solution).
-     - **Max 2 progressive hints** (if a Turn 1 clarification is used, at most Hint 1 is permitted).
-     - **Max 1 neutral clarification** (Turn 1 only, zero clues allowed; does not lower final label).
-     - **Show Solution** (plain text or UI button) immediately reveals the worked solution and assigns *Getting Started*.
-     - **No 4th turn** (returns HTTP `409` after completion).
-     - **Start New Run** resets all session state cleanly.
-4. **Socratic Tutoring & Visual Explanation (`tutor.py`, `visualization_planner.py`, `Visualizer.tsx`)**:
-   - Clue-leak sanitization blocks accidental spoilers in clarifications/redirects and strips any mastery percentages.
-   - `VisualizationSpec` keeps the initial array view spoiler-free (`practice_overview`), allows non-spoiling guided focus on Hints 1–2 (`counts_as_hint=true`), and unlocks interactive step-by-step playback (`full_solution_trace`) only upon completion or reveal.
-5. **Security & Privacy**:
-   - All API keys remain strictly server-side via environment variables and are redacted from logs (`SecretRedactingFilter`).
-   - Anonymous sessions store no student PII; per-session `asyncio.Lock` and `request_id` idempotency prevent race conditions.
-   - Optional Python code sandbox (`backend/app/engines/sandbox.py`) uses AST restrictions, `-I -S` isolated subprocess execution, stripped environment, and CPU/memory/time limits.
+- **Versioned REST + SSE Protocol (`/api/v1`):** Consistent JSON envelopes (`ApiResponse` / `ApiErrorResponse`), request IDs (`X-Request-ID`), OpenAPI 3.x specification ([`docs/openapi.yaml`](docs/openapi.yaml)), and interactive Swagger/ReDoc at `/docs` and `/redoc`.
+- **Extensible DSA Curriculum (14 Categories, 142 Topics):** Covers Foundations, Arrays & Strings, Searching (**Binary Search** featured priority #1), Sorting, Hashing, Linked Lists, Stacks & Queues, Trees, Heaps, Graphs, Greedy, Backtracking, Dynamic Programming, and Tries & Advanced Structures. Every topic declares honest `implementation_status` (`full` | `guided` | `catalog_only`) and explicit `capabilities`.
+- **27 Deterministic Algorithm Simulators:** Standardized step-by-step trace API (`POST /api/v1/simulations`, `/step`, `/reset`) covering Binary Search (reference + claim verification), Linear Search, Lower/Upper Bound, Two Pointers, Sliding Window, Bubble/Selection/Insertion/Merge/Quick Sort, Stack, Queue, Valid Parentheses, Linked Lists, Tree Traversals (Preorder/Inorder/Postorder/Level Order), Graph BFS/DFS, Recursion call stacks, and 1D/2D DP (Climbing Stairs, Coin Change, 0/1 Knapsack, Grid Paths).
+- **Topic-Aware Socratic AI Tutor + SSE Streaming:** Supports 6 modes (`teaching`, `guided`, `practice`, `debugging`, `revision`, `deep_dive`) and 3 learner levels (`beginner`, `intermediate`, `advanced`) with Mistral primary integration, Gemini/OpenAI-compatible support, key-free `mock` development mode, prompt-injection defense, `request_id` idempotency, and `POST /messages/stream` SSE streaming.
+- **Structured Lessons, Practice Engine & Semantic Assessments:** Multi-section lessons with 4-language code examples, 45 practice problems with public + hidden test cases (hidden tests never exposed), and multi-format assessments (`mcq`, `code_tracing`, `complexity_analysis`, `debugging`, `conceptual`, `application`).
+- **Persistence, Auth & Strict Mastery Tracking:** 18-table SQLAlchemy schema with Alembic migrations (SQLite default for local dev; PostgreSQL ready), bearer token authentication + guest onboarding, per-user ownership checks, and evidence-based topic mastery (opening or finishing one lesson never marks a topic mastered).
 
 ---
 
-## Local Setup & Running
+## Backend Setup & Running
 
-### 1. Configure Environment (Backend Only)
+### 1. Configure Environment
+
 ```bash
 cp .env.example .env
-# Set AI_PROVIDER=mistral (or gemini / openai_compat) and provide your server-side API key in .env
 ```
 
-### 2. Run Backend
+Key environment variables (server-side only):
+
+| Variable | Default | Description |
+|---|---|---|
+| `AI_PROVIDER` | `mistral` | `mistral` \| `gemini` \| `openai_compat` \| `mock` (use `mock` for key-free frontend dev) |
+| `MISTRAL_API_KEY` | `""` | Mistral API key (or leave blank for local self-hosted endpoint) |
+| `MISTRAL_BASE_URL` | `https://api.mistral.ai/v1` | Mistral or OpenAI-compatible inference base URL |
+| `MISTRAL_MODEL` | `mistral-small-latest` | Model identifier |
+| `DATABASE_URL` | `sqlite:///./ai_tutor.db` | SQLite (dev) or PostgreSQL e.g. `postgresql+psycopg://user:pass@localhost:5432/ai_tutor` |
+| `CODE_EXECUTION_MODE` | `disabled` | `disabled` (safe default) \| `docker` (container isolation) \| `local_restricted` (trusted dev/test only) |
+| `AUTH_SECRET_KEY` | `dev-only-...` | Replace with strong secret in production |
+| `ALLOWED_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Comma-separated CORS origins |
+
+### 2. Install Dependencies & Run Migrations / Seed
+
 ```bash
 cd backend
 uv sync --dev
+
+# Run Alembic database migrations
+uv run alembic upgrade head
+
+# Seed curriculum, lessons, and practice problems (also runs automatically on startup when AUTO_SEED_ON_STARTUP=true)
+uv run python -m app.db.seed
+```
+
+### 3. Run the Backend Server
+
+```bash
+# With configured Mistral/Gemini provider:
+cd backend
 uv run uvicorn app.main:app --reload --port 8000
+
+# Or key-free local mode for frontend development:
+cd backend
+AI_PROVIDER=mock CODE_EXECUTION_MODE=local_restricted uv run uvicorn app.main:app --reload --port 8000
 ```
 
-### 3. Run Frontend (Dev)
-```bash
-cd frontend
-npm install
-npm run dev
-```
-Open `http://localhost:5173`.
+Interactive OpenAPI docs:
+- Swagger UI: `http://localhost:8000/docs`
+- ReDoc: `http://localhost:8000/redoc`
+- OpenAPI JSON: `http://localhost:8000/openapi.json`
 
-### 4. Unified Production / Container Build
+### 4. Optional: Docker Sandbox Setup for Code Execution
+
 ```bash
-cd frontend && npm run build
-cd ../backend && uv run uvicorn app.main:app --host 0.0.0.0 --port 8000
+docker build -f backend/Dockerfile.sandbox -t ai-tutor-sandbox:latest backend
+# Then set CODE_EXECUTION_MODE=docker in .env
 ```
-Or build and run via `Dockerfile` (`docker build -t ai-tutor . && docker run -p 8000:8000 --env-file .env ai-tutor`).
 
 ---
 
 ## Automated Verification
 
 ```bash
-# Backend lint & 35 unit/integration/security/concurrency tests
-cd backend && uv run ruff check app tests && uv run pytest -v
+cd backend
+uv run ruff check app tests
+uv run pytest -v
+```
 
-# Frontend tests & production TypeScript build
-cd frontend && npm test && npm run build
+To regenerate [`docs/openapi.yaml`](docs/openapi.yaml) and live [`docs/examples/`](docs/examples/) fixtures after API schema changes:
+
+```bash
+cd backend
+uv run python -m app.export_docs
 ```
 
 ---
 
-## Known Limitations
+## API & Frontend Integration Documentation
 
-- **Active DSA Curriculum & Custom Question Support**: Supports Binary Search (default landing module), Two Pointers, Sliding Window, Bubble Sort, Valid Parentheses (Stack), Linked List Reversal, Tree DFS, Graph BFS, 1D Dynamic Programming, and arbitrary custom DSA questions (`POST /api/sessions`), each with dedicated interactive animations.
-- **Protected Multi-Language Code Sandbox**: Server-side isolated execution (`POST /api/sandbox/execute`) supporting Python 3, JavaScript (`node --permission`), C++ 17 (`g++`), and Java (`javac`/`java`) with static/AST risky-code blocking, stripped environment, and CPU/time/output limits.
-- **In-Memory Session Store**: Anonymous sessions are held in backend memory (`InMemorySessionStore`) for zero-PII simplicity and reset on server restart; a persistent store (e.g. Redis/SQLite) can be swapped behind the store interface.
-- **Provider Free-Tier Limits**: Hosted free-tier APIs (Mistral Studio Free Mode / Gemini Free Tier) enforce RPM/RPD/credit caps; when an upstream provider returns `402`/`429`/outage errors, the system switches transparently to its clearly-labelled emergency fallback.
+Start with [`docs/FRONTEND_INTEGRATION.md`](docs/FRONTEND_INTEGRATION.md):
+
+- [`docs/FRONTEND_INTEGRATION.md`](docs/FRONTEND_INTEGRATION.md) — Complete frontend build guide, TypeScript interfaces, `fetch()` + SSE client, 13-step learner journey
+- [`docs/openapi.yaml`](docs/openapi.yaml) — OpenAPI 3.1 contract generated from FastAPI
+- [`docs/API_PROTOCOL.md`](docs/API_PROTOCOL.md) — Versioning, response envelopes, auth, CORS, idempotency, rate limiting
+- [`docs/API_REFERENCE.md`](docs/API_REFERENCE.md) — Full endpoint catalog
+- [`docs/DATA_MODELS.md`](docs/DATA_MODELS.md) — Public schema enums, capability flags, mastery rules
+- [`docs/AI_TUTOR_PROTOCOL.md`](docs/AI_TUTOR_PROTOCOL.md) — Socratic modes, learner levels, fallback behavior
+- [`docs/WEBSOCKET_SSE_PROTOCOL.md`](docs/WEBSOCKET_SSE_PROTOCOL.md) — SSE event stream format (WebSockets explicitly not supported)
+- [`docs/SIMULATOR_PROTOCOL.md`](docs/SIMULATOR_PROTOCOL.md) — Unified simulator trace schema and visualization types
+- [`docs/ERROR_HANDLING.md`](docs/ERROR_HANDLING.md) — Standardized error codes and stream error recovery
+- [`docs/examples/`](docs/examples/) — Live verified JSON and SSE fixture samples

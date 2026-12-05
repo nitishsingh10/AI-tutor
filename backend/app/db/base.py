@@ -1,0 +1,9 @@
+"""SQLAlchemy declarative base for domain persistence models."""
+
+from __future__ import annotations
+
+from sqlalchemy.orm import DeclarativeBase
+
+
+class Base(DeclarativeBase):
+    """Shared declarative base for all database ORM models."""

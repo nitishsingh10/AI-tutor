@@ -75,6 +75,8 @@ class ConceptCard(BaseModel):
     category: str = "Algorithms"
     difficulty: str = "Beginner"
     viz_type: str = "binary_search"
+    complexity: str = ""
+    preview_snippet: str = ""
     learning_objective: str
     sections: list[ConceptSection]
     core_rules: list[str]
@@ -83,6 +85,7 @@ class ConceptCard(BaseModel):
     evaluation_checkpoints: list[EvaluationCheckpoint]
     misconception_rules: list[MisconceptionRule]
     hint_templates: list[HintTemplate]
+    course_steps: list[str] = Field(default_factory=list)
     extensions: list[ExtensionActivity]
     sample_answers: list[dict[str, str]] = Field(default_factory=list)
     optional_coding_test_cases: list[dict[str, Any]] = Field(default_factory=list)

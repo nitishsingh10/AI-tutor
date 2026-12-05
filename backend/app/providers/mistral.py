@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import logging
+from collections.abc import AsyncIterator
 from typing import Any, TypeVar
 
 import httpx
@@ -136,7 +138,6 @@ class OpenAICompatChatProvider(AIProvider):
 
             if resp.status_code >= 400:
                 if resp.status_code == 400 and use_json_schema:
-                    # Some local/open-weight endpoints only accept json_object
                     return await _call(False)
                 raise map_http_status_error(resp.status_code, resp.text, [self._api_key])
 
@@ -156,6 +157,80 @@ class OpenAICompatChatProvider(AIProvider):
             lambda: _call(self._prefer_json_schema),
             max_retries=self._max_retries,
         )
+
+    async def stream_text(
+        self,
+        *,
+        system_prompt: str,
+        user_prompt: str,
+        temperature: float = 0.3,
+    ) -> AsyncIterator[str]:
+        if not self.is_configured():
+            raise ProviderAuthError(
+                f"{self._provider_id} API key is not configured on the backend.",
+                retryable=False,
+            )
+
+        payload = {
+            "model": self._model,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+            "temperature": temperature,
+            "stream": True,
+        }
+        headers = {"Content-Type": "application/json"}
+        if self._api_key:
+            headers["Authorization"] = f"Bearer {self._api_key}"
+        endpoint = f"{self._base_url}/chat/completions"
+
+        async def _consume(client: httpx.AsyncClient) -> AsyncIterator[str]:
+            try:
+                async with client.stream(
+                    "POST",
+                    endpoint,
+                    json=payload,
+                    headers=headers,
+                    timeout=self._timeout_seconds,
+                ) as resp:
+                    if resp.status_code >= 400:
+                        body = await resp.aread()
+                        raise map_http_status_error(
+                            resp.status_code,
+                            body.decode("utf-8", errors="ignore"),
+                            [self._api_key],
+                        )
+                    async for line in resp.aiter_lines():
+                        if not line.startswith("data:"):
+                            continue
+                        raw = line[5:].strip()
+                        if raw == "[DONE]":
+                            break
+                        try:
+                            chunk = json.loads(raw)
+                            delta = chunk["choices"][0].get("delta", {}).get("content")
+                            if isinstance(delta, str) and delta:
+                                yield delta
+                        except (ValueError, KeyError, IndexError, TypeError):
+                            continue
+            except httpx.TimeoutException as exc:
+                raise ProviderTimeoutError(
+                    f"{self._provider_id} stream timed out.", retryable=True
+                ) from exc
+            except httpx.HTTPError as exc:
+                safe_msg = redact_secrets(str(exc), [self._api_key])
+                raise ProviderUnavailableError(
+                    f"{self._provider_id} stream failed: {safe_msg}", retryable=True
+                ) from exc
+
+        if self._external_client is not None:
+            async for piece in _consume(self._external_client):
+                yield piece
+        else:
+            async with httpx.AsyncClient(timeout=self._timeout_seconds) as client:
+                async for piece in _consume(client):
+                    yield piece
 
 
 class MistralProvider(OpenAICompatChatProvider):

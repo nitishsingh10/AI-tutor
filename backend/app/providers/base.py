@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from collections.abc import AsyncIterator
 from typing import TypeVar
 
 from pydantic import BaseModel
@@ -77,6 +78,23 @@ class AIProvider(ABC):
         temperature: float = 0.2,
     ) -> T:
         """Generate and strictly validate a typed JSON response."""
+
+    async def stream_text(
+        self,
+        *,
+        system_prompt: str,
+        user_prompt: str,
+        temperature: float = 0.3,
+    ) -> AsyncIterator[str]:
+        """Yield incremental text deltas from the model provider.
+
+        Subclasses supporting native HTTP streaming override this method.
+        """
+        raise ProviderUnavailableError(
+            f"Streaming not natively implemented for {self.provider_name}.",
+            retryable=False,
+        )
+        yield ""  # pragma: no cover
 
     def health(self) -> ProviderHealth:
         configured = self.is_configured()

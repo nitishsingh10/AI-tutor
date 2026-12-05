@@ -21,3 +21,4 @@ frontend/.vite/
 # OS / Editor
 .DS_Store
 *.log
+*.db

@@ -1,0 +1,37 @@
+{
+  "success": true,
+  "data": {
+    "session_id": "sess_f05e8cbe97e3",
+    "user_id": "usr_55aa666ddbda",
+    "topic_id": "binary_search",
+    "topic_title": "Binary Search",
+    "custom_topic": null,
+    "custom_question": null,
+    "language": "python",
+    "learner_level": "beginner",
+    "current_lesson_id": "binary_search_core",
+    "learning_mode": "guided",
+    "status": "active",
+    "turns_used": 0,
+    "hints_used": 0,
+    "message_count": 1,
+    "lessons_started": [],
+    "lessons_completed": [],
+    "active_simulation_id": null,
+    "simulator_state": null,
+    "misconceptions_observed": [],
+    "progress_snapshot": {
+      "lessons_completed": 0,
+      "assessments_taken": 0
+    },
+    "summary": null,
+    "created_at": "2026-12-05T07:57:18.375347Z",
+    "updated_at": "2026-12-05T07:57:18.375348Z",
+    "completed_at": null
+  },
+  "meta": {
+    "request_id": "req_1605a831f754",
+    "timestamp": "2026-12-05T07:57:18Z",
+    "pagination": null
+  }
+}

@@ -76,7 +76,7 @@ def default_tutor_fn(system_prompt: str, user_prompt: str) -> LLMTutorPayload:
             message="That seems unrelated to our Binary Search problem. Please share how Binary Search finds 31.",
             contains_clue=False,
         )
-    if "Provide Hint 1 of 2" in system_prompt:
+    if "Provide Hint 1 of 2" in system_prompt or "Lesson Step 1 of 2" in system_prompt:
         return LLMTutorPayload(
             message=(
                 "Let's start from the beginning: set low = 0 and high = 8, calculate the first middle "
@@ -85,7 +85,7 @@ def default_tutor_fn(system_prompt: str, user_prompt: str) -> LLMTutorPayload:
             contains_clue=True,
             target_gap="first middle index calculation",
         )
-    if "Provide Hint 2 of 2" in system_prompt:
+    if "Provide Hint 2 of 2" in system_prompt or "Lesson Step 2 of 2" in system_prompt:
         return LLMTutorPayload(
             message=(
                 "Since array[4] = 23 is smaller than 31, update low = mid + 1 to narrow the search "

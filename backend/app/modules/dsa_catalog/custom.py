@@ -102,6 +102,8 @@ def create_custom_dsa_module(
         category="Custom DSA",
         difficulty="Adaptive",
         viz_type="timeline_trace",
+        complexity="Analyzed per prompt",
+        preview_snippet=clean_q[:72] + ("..." if len(clean_q) > 72 else ""),
         learning_objective=(
             f"Explain the algorithm, state transitions, invariants, and time/space complexity for: {clean_q}"
         ),
@@ -196,13 +198,28 @@ def create_custom_dsa_module(
         hint_templates=[
             HintTemplate(
                 level=1,
-                pedagogical_goal="Identify the right data structure / pattern and initial state.",
-                guidance="Guide the learner to name the core data structure or algorithmic pattern and describe its initial state on a small concrete example.",
+                pedagogical_goal="Teach Step 1: identify the core DSA pattern/invariant and walk through the initial setup.",
+                guidance="Teach Step 1 like a course instructor: name the key data structure/pattern for this problem, explain why it avoids brute force, and walk through the initialization step on a concrete small example. Then invite the student to try the main transition.",
             ),
             HintTemplate(
                 level=2,
-                pedagogical_goal="Trace state transitions, termination, and Big-O complexity.",
-                guidance="Ask the learner to trace the key update rule step-by-step through termination and verify edge cases and Big-O complexity.",
+                pedagogical_goal="Teach Step 2: demonstrate one key state transition and ask the student to finish termination and Big-O complexity.",
+                guidance="Teach Step 2: show one concrete loop/recursive transition on the example, then ask the student to complete the termination condition, edge cases, and time/space complexity.",
+            ),
+        ],
+        course_steps=[
+            (
+                f"Lesson Step 1 — Choosing the Pattern & Setup for {clean_topic}:\n"
+                "Every strong DSA solution starts by identifying the structural invariant (e.g., sorted order, sliding range, "
+                "LIFO/FIFO ordering, or overlapping subproblems) and initializing pointers or containers cleanly.\n"
+                f"For '{clean_q}': start by writing down a small 4–5 element input and setting up your initial state.\n\n"
+                "Your turn: Which data structure or pointer setup will you initialize, and what is your first transition?"
+            ),
+            (
+                f"Lesson Step 2 — Tracing the State Transitions for {clean_topic}:\n"
+                "At each step, update your state variables deliberately while preserving the invariant until the termination condition fires.\n\n"
+                "Final check: Walk through the remaining updates to termination, name at least one edge case (empty or single item), "
+                "and state the Big-O time and space complexity."
             ),
         ],
         extensions=[
@@ -259,11 +276,13 @@ def create_custom_dsa_module(
 
         def verify_claims(self, claimed_facts: dict[str, Any]) -> dict[str, Any]:
             return {
-                "verified": True,
+                "verified": False,
                 "extracted_claims": claimed_facts,
                 "mismatches": [],
                 "confirmed_points": [],
-                "missing_trace_elements": [],
+                "missing_trace_elements": [
+                    "deterministic claim verification not available for custom questions"
+                ],
             }
 
         def build_reference_trace(self) -> list[dict[str, Any]]:

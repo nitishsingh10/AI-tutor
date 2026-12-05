@@ -64,8 +64,11 @@ class LearningOrchestrator:
             action=TutorAction.ASK_CLARIFICATION,
             hint_number=None,
             tutor_message=(
-                f"Welcome to {card.title}! Read the problem card and explain step by step "
-                "how the algorithm solves it."
+                f"Lesson: {card.title} ({card.category})\n"
+                f"{card.learning_objective}\n\n"
+                f"Challenge: {card.practice_problem.prompt}\n\n"
+                "Try walking through your reasoning step-by-step below — or if you're unsure where to start, "
+                "just say \"I don't know\" (or click \"Teach Me This Step\") and I'll walk you through Step 1!"
             ),
             is_fallback=False,
             is_initial=True,
@@ -127,7 +130,9 @@ class LearningOrchestrator:
             action=TutorAction.REDIRECT,
             hint_number=None,
             tutor_message=(
-                f"Started a fresh run for {card.title}! Explain step by step how the algorithm works."
+                f"Fresh Run Started — {card.title}\n"
+                f"{card.learning_objective}\n\n"
+                "Explain your trace below, or click \"Teach Me This Step\" if you'd like me to teach Step 1!"
             ),
             is_fallback=False,
             is_initial=True,

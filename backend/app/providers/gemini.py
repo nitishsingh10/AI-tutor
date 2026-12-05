@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+from collections.abc import AsyncIterator
 from typing import TypeVar
 
 import httpx
@@ -25,7 +27,7 @@ T = TypeVar("T", bound=BaseModel)
 
 
 class GeminiProvider(AIProvider):
-    """Async Gemini generateContent provider using server-side API key."""
+    """Async Gemini generateContent & SSE streaming provider using server-side API key."""
 
     def __init__(
         self,
@@ -128,3 +130,73 @@ class GeminiProvider(AIProvider):
             return validate_structured_output(text, response_model)
 
         return await run_with_retries(_call, max_retries=self._max_retries)
+
+    async def stream_text(
+        self,
+        *,
+        system_prompt: str,
+        user_prompt: str,
+        temperature: float = 0.3,
+    ) -> AsyncIterator[str]:
+        if not self.is_configured():
+            raise ProviderAuthError(
+                "Gemini API key is not configured on the backend.",
+                retryable=False,
+            )
+
+        endpoint = (
+            f"https://generativelanguage.googleapis.com/v1beta/models/"
+            f"{self._model}:streamGenerateContent?alt=sse"
+        )
+        headers = {
+            "Content-Type": "application/json",
+            "x-goog-api-key": self._api_key,
+        }
+        payload = {
+            "systemInstruction": {"parts": [{"text": system_prompt}]},
+            "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
+            "generationConfig": {"temperature": temperature},
+        }
+
+        async def _consume(client: httpx.AsyncClient) -> AsyncIterator[str]:
+            try:
+                async with client.stream(
+                    "POST",
+                    endpoint,
+                    json=payload,
+                    headers=headers,
+                    timeout=self._timeout_seconds,
+                ) as resp:
+                    if resp.status_code >= 400:
+                        body = await resp.aread()
+                        raise map_http_status_error(
+                            resp.status_code,
+                            body.decode("utf-8", errors="ignore"),
+                            [self._api_key],
+                        )
+                    async for line in resp.aiter_lines():
+                        if not line.startswith("data:"):
+                            continue
+                        raw = line[5:].strip()
+                        try:
+                            chunk = json.loads(raw)
+                            text = chunk["candidates"][0]["content"]["parts"][0]["text"]
+                            if isinstance(text, str) and text:
+                                yield text
+                        except (ValueError, KeyError, IndexError, TypeError):
+                            continue
+            except httpx.TimeoutException as exc:
+                raise ProviderTimeoutError("Gemini stream timed out.", retryable=True) from exc
+            except httpx.HTTPError as exc:
+                safe_msg = redact_secrets(str(exc), [self._api_key])
+                raise ProviderUnavailableError(
+                    f"Gemini stream failed: {safe_msg}", retryable=True
+                ) from exc
+
+        if self._external_client is not None:
+            async for piece in _consume(self._external_client):
+                yield piece
+        else:
+            async with httpx.AsyncClient(timeout=self._timeout_seconds) as client:
+                async for piece in _consume(client):
+                    yield piece

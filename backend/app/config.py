@@ -64,7 +64,10 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    ai_provider: Literal["mistral", "gemini", "openai_compat"] = "mistral"
+    app_env: Literal["development", "test", "production"] = "development"
+    enable_swagger_docs: bool = True
+
+    ai_provider: Literal["mistral", "gemini", "openai_compat", "mock"] = "mistral"
 
     mistral_api_key: str = Field(default="", repr=False)
     mistral_base_url: str = "https://api.mistral.ai/v1"
@@ -84,6 +87,31 @@ class Settings(BaseSettings):
     active_module_id: str = "binary_search"
     allowed_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
+    # Persistence
+    database_url: str = "sqlite:///./ai_tutor.db"
+    auto_seed_on_startup: bool = True
+
+    # Authentication & Ownership
+    auth_secret_key: str = Field(
+        default="dev-only-change-in-production-ai-tutor-secret",
+        repr=False,
+    )
+    auth_token_ttl_hours: int = 168
+
+    # Code Execution Isolation
+    # "disabled": safe default when container isolation is not active; returns evaluation_unavailable / 503.
+    # "docker": executes code inside ephemeral --network=none --read-only Docker containers.
+    # "local_restricted": AST/regex + resource-limited subprocess (trusted dev/test ONLY, not for untrusted public traffic).
+    code_execution_mode: Literal["disabled", "docker", "local_restricted"] = "disabled"
+    docker_sandbox_image: str = "ai-tutor-sandbox:latest"
+    code_execution_timeout_seconds: float = 4.0
+
+    # Rate limiting (requests per minute per user/IP)
+    rate_limit_enabled: bool = True
+    rate_limit_ai_rpm: int = 30
+    rate_limit_code_rpm: int = 20
+    rate_limit_default_rpm: int = 120
+
     def configured_secrets(self) -> list[str]:
         """Return non-empty secret values for log redaction."""
         return [
@@ -92,6 +120,7 @@ class Settings(BaseSettings):
                 self.mistral_api_key,
                 self.gemini_api_key,
                 self.openai_compat_api_key,
+                self.auth_secret_key,
             )
             if s
         ]
@@ -105,6 +134,7 @@ class Settings(BaseSettings):
             "mistral": self.mistral_model,
             "gemini": self.gemini_model,
             "openai_compat": self.openai_compat_model,
+            "mock": "mock-tutor-v1",
         }
         has_key_map = {
             "mistral": bool(self.mistral_api_key.strip())
@@ -112,6 +142,7 @@ class Settings(BaseSettings):
             or "127.0.0.1" in self.mistral_base_url,
             "gemini": bool(self.gemini_api_key.strip()),
             "openai_compat": True,
+            "mock": True,
         }
         return {
             "provider": self.ai_provider,

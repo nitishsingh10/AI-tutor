@@ -1,0 +1,77 @@
+{
+  "success": true,
+  "data": {
+    "assessment_id": "asmt_b169cd377bc9",
+    "topic_id": "binary_search",
+    "status": "completed",
+    "overall_score": 1.0,
+    "total_earned": 3.0,
+    "total_possible": 3.0,
+    "understanding_level": "Demonstrated Understanding",
+    "summary_feedback": "Completed 3/3 questions with overall score 1.00 (Demonstrated Understanding).",
+    "results": [
+      {
+        "question_id": "q_binary_search_kc_1",
+        "question_type": "mcq",
+        "is_correct": true,
+        "score": 1.0,
+        "max_score": 1.0,
+        "feedback": "Correct! Sorted order guarantees every element to the left of mid is <= arr[mid] and every element to the right is >= arr[mid].",
+        "misconceptions_detected": [],
+        "rubric_breakdown": {},
+        "deterministic_checks": {
+          "selected": "Because comparing arr[mid] with target no longer guarantees which half can be safely discarded",
+          "expected": "Because comparing arr[mid] with target no longer guarantees which half can be safely discarded",
+          "matched": true
+        },
+        "evaluated_by": "deterministic"
+      },
+      {
+        "question_id": "q_binary_search_trace",
+        "question_type": "code_tracing",
+        "is_correct": true,
+        "score": 1.0,
+        "max_score": 1.0,
+        "feedback": "Accurate trace! All middle indices [4, 6, 5], final index 5, and 3 inspections match the deterministic simulator.",
+        "misconceptions_detected": [],
+        "rubric_breakdown": {
+          "mid_sequence": 1.0,
+          "final_index": 1.0,
+          "inspected_count": 1.0
+        },
+        "deterministic_checks": {
+          "has_expected_mids": true,
+          "has_final_index": true,
+          "has_inspected_count": true,
+          "verified_against_simulator": true
+        },
+        "evaluated_by": "deterministic"
+      },
+      {
+        "question_id": "q_binary_search_complexity",
+        "question_type": "complexity_analysis",
+        "is_correct": true,
+        "score": 1.0,
+        "max_score": 1.0,
+        "feedback": "Correct! Time O(log n) and Space O(1) iterative accurately identified.",
+        "misconceptions_detected": [],
+        "rubric_breakdown": {
+          "time_complexity": 1.0,
+          "space_complexity": 1.0
+        },
+        "deterministic_checks": {
+          "time_matched": true,
+          "space_matched": true
+        },
+        "evaluated_by": "hybrid"
+      }
+    ],
+    "recommended_next_step": "Try solving a practice coding problem for this topic to consolidate mastery.",
+    "completed_at": "2026-12-05T07:57:18.428332Z"
+  },
+  "meta": {
+    "request_id": "req_2a52b49669ee",
+    "timestamp": "2026-12-05T07:57:18Z",
+    "pagination": null
+  }
+}

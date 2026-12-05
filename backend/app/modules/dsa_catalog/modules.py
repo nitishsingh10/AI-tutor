@@ -40,13 +40,16 @@ class BaseDSAModule(LearningModule):
         return self._card
 
     def verify_claims(self, claimed_facts: dict[str, Any]) -> dict[str, Any]:
-        # Structured modules rely on AI checkpoint evaluation + reference trace grounding
+        # Deterministic trace claim verification is not implemented for generic modules;
+        # never report verified=True without performing an actual verification check.
         return {
-            "verified": True,
+            "verified": False,
             "extracted_claims": claimed_facts,
             "mismatches": [],
             "confirmed_points": [],
-            "missing_trace_elements": [],
+            "missing_trace_elements": [
+                "deterministic claim verification not implemented for this module"
+            ],
         }
 
     def build_reference_trace(self) -> list[dict[str, Any]]:
@@ -81,6 +84,8 @@ def build_two_pointers_module() -> LearningModule:
         category="Two Pointers",
         difficulty="Beginner",
         viz_type="array_pointers",
+        complexity="O(n) time · O(1) space",
+        preview_snippet="[1, 3, 5, 8, 11, 14] · target 19",
         learning_objective=(
             "Explain how converging left and right pointers find a target pair sum in a sorted array in O(n) time."
         ),
@@ -156,8 +161,23 @@ def build_two_pointers_module() -> LearningModule:
             ),
         ],
         hint_templates=[
-            HintTemplate(level=1, pedagogical_goal="Start pointers at ends", guidance="Place left at index 0 and right at index 5, then compare arr[left] + arr[right] with 19."),
-            HintTemplate(level=2, pedagogical_goal="Update pointer based on sum", guidance="Since 1 + 14 = 15 is smaller than 19, move the pointer that increases the sum and continue until 19 is reached."),
+            HintTemplate(level=1, pedagogical_goal="Teach Step 1: place left=0, right=5 and evaluate sum 1+14=15 < 19.", guidance="Teach Step 1 clearly: start left=0 (1) and right=5 (14). Since 1+14=15 < 19, explain why we increment left to 1 and ask the learner to compute the next sum."),
+            HintTemplate(level=2, pedagogical_goal="Teach Step 2: evaluate left=1 (3) + right=5 (14) = 17 < 19 -> left=2.", guidance="Teach Step 2 clearly: at left=1 (3) and right=5 (14), 3+14=17 is still < 19, so we advance left=2. Ask the learner for the final pair and sum."),
+        ],
+        course_steps=[
+            (
+                "Lesson Step 1 — Opposite-Ends Initialization:\n"
+                "Because the array is sorted, we place left = 0 (value 1) at the smallest element and right = 5 (value 14) at the largest.\n"
+                "Their sum is 1 + 14 = 15, which is smaller than target 19. Moving right leftward would only make the sum smaller, "
+                "so we must move left rightward to left = 1.\n\n"
+                "Your turn: With left = 1 and right = 5, what is the new sum and which pointer moves next?"
+            ),
+            (
+                "Lesson Step 2 — Narrowing Toward the Target:\n"
+                "At left = 1 (value 3) and right = 5 (value 14), the sum is 3 + 14 = 17 < 19.\n"
+                "Again, we advance left to index 2 while keeping right = 5.\n\n"
+                "Final check: What is arr[2] + arr[5], and which indices give the target 19?"
+            ),
         ],
         extensions=[
             ExtensionActivity(
@@ -236,6 +256,8 @@ def build_sliding_window_module() -> LearningModule:
         category="Sliding Window",
         difficulty="Beginner",
         viz_type="array_pointers",
+        complexity="O(n) time · O(1) space",
+        preview_snippet="[2, 5, 1, 8, 2, 9, 1] · k = 3",
         learning_objective="Explain how a fixed-size sliding window updates its running sum in O(1) per shift instead of recomputing from scratch.",
         sections=[
             ConceptSection(
@@ -292,8 +314,22 @@ def build_sliding_window_module() -> LearningModule:
             ),
         ],
         hint_templates=[
-            HintTemplate(level=1, pedagogical_goal="Compute first window", guidance="Start with the first k=3 elements [2, 5, 1] to get the initial sum, then consider how moving one index right changes the sum."),
-            HintTemplate(level=2, pedagogical_goal="Subtract outgoing, add incoming", guidance="When sliding from [0..2] to [1..3], subtract arr[0] and add arr[3]. Trace each remaining slide and track the largest sum."),
+            HintTemplate(level=1, pedagogical_goal="Teach Step 1: initial window [2,5,1]=8 and O(1) slide to [5,1,8]=14.", guidance="Teach Step 1: sum the first window [2,5,1]=8, then slide right by subtracting outgoing 2 and adding incoming 8 to get 14. Ask the learner to compute the remaining windows."),
+            HintTemplate(level=2, pedagogical_goal="Teach Step 2: window [1,8,2]=11 and [8,2,9]=19.", guidance="Teach Step 2: sliding to [1,8,2] gives 14 - 5 + 2 = 11, and sliding to [8,2,9] gives 11 - 1 + 9 = 19. Ask the learner for the last window and the overall maximum sum."),
+        ],
+        course_steps=[
+            (
+                "Lesson Step 1 — Initial Window & O(1) Slide:\n"
+                "Instead of resumming 3 numbers from scratch each time, we compute the first window [0..2] = [2, 5, 1] -> sum = 8.\n"
+                "To slide one step right to [1..3], we subtract the outgoing element (2) and add the incoming element (8): 8 - 2 + 8 = 14.\n\n"
+                "Your turn: What are the sums as the window slides to [2..4] and [3..5]?"
+            ),
+            (
+                "Lesson Step 2 — Tracking the Running Best:\n"
+                "Sliding to [2..4] = [1, 8, 2] gives 14 - 5 + 2 = 11 (best stays 14).\n"
+                "Sliding to [3..5] = [8, 2, 9] gives 11 - 1 + 9 = 19 (new best = 19!).\n\n"
+                "Final check: Slide once more to [4..6] = [2, 9, 1]. What is its sum, and what is the final maximum sum and window range?"
+            ),
         ],
         extensions=[
             ExtensionActivity(
@@ -369,6 +405,8 @@ def build_bubble_sort_module() -> LearningModule:
         category="Sorting",
         difficulty="Beginner",
         viz_type="sorting",
+        complexity="O(n²) time · O(1) space",
+        preview_snippet="[29, 10, 14, 37, 13] -> ascending",
         learning_objective="Explain how adjacent comparisons and swaps bubble the largest unsorted element to the end on every pass.",
         sections=[
             ConceptSection(
@@ -424,8 +462,25 @@ def build_bubble_sort_module() -> LearningModule:
             ),
         ],
         hint_templates=[
-            HintTemplate(level=1, pedagogical_goal="Trace Pass 1 adjacent swaps", guidance="Walk through Pass 1 comparing adjacent pairs starting with (29, 10). What array state do you get at the end of Pass 1?"),
-            HintTemplate(level=2, pedagogical_goal="Notice sorted suffix", guidance="After Pass 1 ends with 37 at the rightmost index, repeat adjacent comparisons on the unsorted prefix [10, 14, 29, 13] for Passes 2 and 3."),
+            HintTemplate(level=1, pedagogical_goal="Teach Pass 1 adjacent swaps placing 37 at the end.", guidance="Teach Pass 1: compare (29,10)->swap, (29,14)->swap, (29,37)->keep, (37,13)->swap, yielding [10,14,29,13,37]. Ask the student to trace Pass 2."),
+            HintTemplate(level=2, pedagogical_goal="Teach Pass 2 bubbling 29 to index 3.", guidance="Teach Pass 2 on [10,14,29,13]: (29,13) swaps so array becomes [10,14,13,29,37]. Ask the student to finish Pass 3 and state the sorted array."),
+        ],
+        course_steps=[
+            (
+                "Lesson Step 1 — Pass 1 (Bubbling the Largest Element):\n"
+                "Bubble Sort compares adjacent pairs left-to-right and swaps whenever left > right:\n"
+                "• (29, 10) -> swap -> [10, 29, 14, 37, 13]\n"
+                "• (29, 14) -> swap -> [10, 14, 29, 37, 13]\n"
+                "• (29, 37) -> keep, then (37, 13) -> swap -> [10, 14, 29, 13, 37].\n"
+                "Notice 37 has bubbled to its final sorted spot at index 4!\n\n"
+                "Your turn: Trace Pass 2 on the unsorted prefix [10, 14, 29, 13]."
+            ),
+            (
+                "Lesson Step 2 — Pass 2 (Settling 29):\n"
+                "In Pass 2, (10, 14) and (14, 29) stay, then (29, 13) swaps -> [10, 14, 13, 29, 37].\n"
+                "Now both 29 and 37 are locked at the end.\n\n"
+                "Final check: What single swap happens in Pass 3, and what is the final sorted array?"
+            ),
         ],
         extensions=[
             ExtensionActivity(
@@ -495,6 +550,8 @@ def build_stack_module() -> LearningModule:
         category="Stack & Queue",
         difficulty="Beginner",
         viz_type="stack",
+        complexity="O(n) time · O(n) space",
+        preview_snippet='"{[()]}" · LIFO push & pop',
         learning_objective="Explain why a LIFO Stack verifies nested bracket matching cleanly in O(n) time.",
         sections=[
             ConceptSection(
@@ -551,8 +608,22 @@ def build_stack_module() -> LearningModule:
             ),
         ],
         hint_templates=[
-            HintTemplate(level=1, pedagogical_goal="Trace pushes first", guidance="Scan '{[()]}' from left to right. What does the stack contain right after reading the first three opening brackets?"),
-            HintTemplate(level=2, pedagogical_goal="Trace pops and final check", guidance="Now match each closing bracket against the top of the stack (LIFO) and state whether the stack is empty at the end."),
+            HintTemplate(level=1, pedagogical_goal="Teach pushing opening brackets onto the LIFO stack.", guidance="Teach Step 1: push '{', '[', '(' onto the stack so the top is '('. Ask what happens when ')' arrives."),
+            HintTemplate(level=2, pedagogical_goal="Teach popping ')' and ']' to match inner brackets.", guidance="Teach Step 2: ')' matches top '(' and pops it, leaving ['{', '[']. Ask the student to trace the remaining two characters and final check."),
+        ],
+        course_steps=[
+            (
+                "Lesson Step 1 — Pushing Opening Brackets (LIFO):\n"
+                "A Stack works Last-In, First-Out—perfect for nested brackets because the most recently opened bracket must close first.\n"
+                "Scanning '{[()]}': we push '{', then '[', then '('. The stack is now ['{', '[', '('] with '(' on top.\n\n"
+                "Your turn: When the scanner reads ')', what happens to the stack?"
+            ),
+            (
+                "Lesson Step 2 — Matching Closing Brackets:\n"
+                "Reading ')' matches the top '(' so we pop '(' -> stack becomes ['{', '['].\n"
+                "Next, ']' matches top '[' so we pop '[' -> stack becomes ['{'].\n\n"
+                "Final check: What happens at the last character '}', and why does an empty stack at EOF mean valid?"
+            ),
         ],
         extensions=[
             ExtensionActivity(
@@ -632,6 +703,8 @@ def build_linked_list_module() -> LearningModule:
         category="Linked List",
         difficulty="Intermediate",
         viz_type="linked_list",
+        complexity="O(n) time · O(1) space",
+        preview_snippet="1 → 2 → 3 → 4 → None",
         learning_objective="Explain how three pointers (prev, curr, next) reverse a singly linked list in-place without losing the rest of the list.",
         sections=[
             ConceptSection(
@@ -688,8 +761,22 @@ def build_linked_list_module() -> LearningModule:
             ),
         ],
         hint_templates=[
-            HintTemplate(level=1, pedagogical_goal="Explain saving next", guidance="Start with prev = None and curr = 1. Before pointing 1.next to None, what must you save so you don't lose node 2?"),
-            HintTemplate(level=2, pedagogical_goal="Trace remaining shifts", guidance="After flipping node 1 and advancing prev=1, curr=2, trace the same 4-line update through nodes 2, 3, and 4 to identify the new head."),
+            HintTemplate(level=1, pedagogical_goal="Teach Step 1: saving next=2 before pointing 1.next=None.", guidance="Teach Step 1: start prev=None, curr=1. Save nxt=2, set 1.next=None, advance prev=1, curr=2. Ask the student to trace node 2."),
+            HintTemplate(level=2, pedagogical_goal="Teach Step 2: reversing node 2 and node 3.", guidance="Teach Step 2: save nxt=3, set 2.next=1, move prev=2, curr=3; then 3.next=2, prev=3, curr=4. Ask what happens on node 4 and what is returned."),
+        ],
+        course_steps=[
+            (
+                "Lesson Step 1 — Save Next Before Rewiring:\n"
+                "We start with prev = None and curr = 1. If we immediately did 1.next = None, we would lose node 2 forever!\n"
+                "So we ALWAYS follow 4 lines: (1) nxt = curr.next (saves 2), (2) curr.next = prev (1 -> None), (3) prev = curr (1), (4) curr = nxt (2).\n\n"
+                "Your turn: Apply those exact 4 lines to curr = 2 (with prev = 1)."
+            ),
+            (
+                "Lesson Step 2 — Walking Down the Chain:\n"
+                "At node 2: save nxt = 3, point 2.next = 1, advance prev = 2, curr = 3.\n"
+                "At node 3: save nxt = 4, point 3.next = 2, advance prev = 3, curr = 4.\n\n"
+                "Final check: Trace the last iteration at curr = 4. When curr becomes None, which pointer is the new head?"
+            ),
         ],
         extensions=[
             ExtensionActivity(
@@ -753,6 +840,8 @@ def build_tree_dfs_module() -> LearningModule:
         category="Trees",
         difficulty="Intermediate",
         viz_type="tree_dfs",
+        complexity="O(V) time · O(h) space",
+        preview_snippet="Root 10 → Left 5(2,7) · Right 15(12,20)",
         learning_objective="Explain how DFS explores a binary tree depth-first (Root -> Left -> Right) using recursion or an explicit stack.",
         sections=[
             ConceptSection(
@@ -803,8 +892,22 @@ def build_tree_dfs_module() -> LearningModule:
             ),
         ],
         hint_templates=[
-            HintTemplate(level=1, pedagogical_goal="Explore left branch deeply", guidance="Start at root 10 and follow Preorder (Root, Left, Right). Which three nodes do you visit along the leftmost path before backtracking?"),
-            HintTemplate(level=2, pedagogical_goal="Backtrack to right children", guidance="After visiting 2, backtrack to 5's right child before returning to 10's right subtree. Trace the remaining nodes."),
+            HintTemplate(level=1, pedagogical_goal="Teach going deep left: 10 -> 5 -> 2.", guidance="Teach Step 1: Preorder visits Root -> Left -> Right, so from 10 we visit 10, dive left to 5, and dive left to 2. Ask where DFS backtracks next."),
+            HintTemplate(level=2, pedagogical_goal="Teach backtracking from 2 to 7 and then 15.", guidance="Teach Step 2: 2 has no children, so DFS backtracks to 5 and visits its right child 7, then backtracks to 10. Ask for the right subtree order."),
+        ],
+        course_steps=[
+            (
+                "Lesson Step 1 — Diving Deep Left (Root → Left → Right):\n"
+                "Preorder DFS always processes the current node first, then plunges as far left as possible before ever visiting right branches.\n"
+                "Starting at 10: visit 10 → go left to 5 → go left to 2. Visited so far: [10, 5, 2].\n\n"
+                "Your turn: Since 2 is a leaf, where does DFS backtrack and visit next?"
+            ),
+            (
+                "Lesson Step 2 — Backtracking Through the Call Stack:\n"
+                "From leaf 2, DFS returns to 5 and explores 5's right child: 7. Now the entire left subtree of 10 is done ([10, 5, 2, 7]).\n"
+                "Next, DFS backtracks to root 10 and enters 10's right subtree rooted at 15.\n\n"
+                "Final check: Applying Root → Left → Right to subtree 15(12, 20), what is the complete 7-node preorder sequence?"
+            ),
         ],
         extensions=[
             ExtensionActivity(
@@ -866,6 +969,8 @@ def build_graph_bfs_module() -> LearningModule:
         category="Graphs",
         difficulty="Intermediate",
         viz_type="graph_bfs",
+        complexity="O(V + E) time · O(V) space",
+        preview_snippet="A → [B, C] → [D, E, F] · FIFO Queue",
         learning_objective="Explain how BFS explores a graph level by level using a FIFO Queue and a visited set to avoid cycles.",
         sections=[
             ConceptSection(
@@ -922,8 +1027,22 @@ def build_graph_bfs_module() -> LearningModule:
             ),
         ],
         hint_templates=[
-            HintTemplate(level=1, pedagogical_goal="Enqueue neighbors of A", guidance="Start with Queue=[A] and Visited={A}. After dequeuing A, what enters the queue and visited set?"),
-            HintTemplate(level=2, pedagogical_goal="Handle shared neighbor F", guidance="Continue dequeuing B then C in FIFO order. Notice both C and E connect to F—how does the visited set prevent visiting F twice?"),
+            HintTemplate(level=1, pedagogical_goal="Teach initializing Queue=[A] and expanding A -> B, C.", guidance="Teach Step 1: start Queue=[A], Visited={A}. Dequeue A and enqueue unvisited neighbors B, C (Queue=[B, C]). Ask what happens when B is dequeued."),
+            HintTemplate(level=2, pedagogical_goal="Teach expanding B -> D, E and C -> F with visited deduplication.", guidance="Teach Step 2: dequeue B -> enqueue D, E; dequeue C -> enqueue F (marking F visited). Ask how E handles neighbor F and state the full BFS order."),
+        ],
+        course_steps=[
+            (
+                "Lesson Step 1 — Level-by-Level Expansion with a FIFO Queue:\n"
+                "BFS starts with Queue = [A] and Visited = {A}. When we dequeue A, we visit all its immediate (1-hop) neighbors first: "
+                "we mark B and C as visited and enqueue them -> Queue = [B, C], Order = [A].\n\n"
+                "Your turn: Dequeue the front of the queue (B). What enters the queue next?"
+            ),
+            (
+                "Lesson Step 2 — Preventing Duplicate Visits:\n"
+                "Dequeuing B enqueues D and E -> Queue = [C, D, E]. Next, dequeuing C enqueues F and marks F as visited right away -> Queue = [D, E, F].\n"
+                "Because F is already in Visited, later edges to F won't enqueue it a second time.\n\n"
+                "Final check: Finish dequeuing D, E, F and state the complete BFS traversal order."
+            ),
         ],
         extensions=[
             ExtensionActivity(
@@ -996,6 +1115,8 @@ def build_dp_module() -> LearningModule:
         category="Dynamic Programming",
         difficulty="Intermediate",
         viz_type="dp_table",
+        complexity="O(n) time · O(n) space",
+        preview_snippet="dp[i] = dp[i-1] + dp[i-2] · n = 5",
         learning_objective="Explain how bottom-up DP reuses subproblem answers via recurrence dp[i] = dp[i-1] + dp[i-2].",
         sections=[
             ConceptSection(
@@ -1052,8 +1173,23 @@ def build_dp_module() -> LearningModule:
             ),
         ],
         hint_templates=[
-            HintTemplate(level=1, pedagogical_goal="Establish base cases and recurrence", guidance="Start with dp[0] = 1 and dp[1] = 1. Since you reach step i from either i-1 or i-2, how do you express dp[i]?"),
-            HintTemplate(level=2, pedagogical_goal="Fill dp[2..5]", guidance="Compute dp[2] = dp[1] + dp[0] = 2, then fill dp[3], dp[4], and dp[5] sequentially."),
+            HintTemplate(level=1, pedagogical_goal="Teach base cases dp[0]=1, dp[1]=1 and why dp[i] = dp[i-1] + dp[i-2].", guidance="Teach Step 1: set dp[0]=1, dp[1]=1, and explain the recurrence dp[i] = dp[i-1] + dp[i-2] (last jump of 1 or 2 steps). Compute dp[2]=2 and ask for dp[3..5]."),
+            HintTemplate(level=2, pedagogical_goal="Teach filling dp[3]=3 and dp[4]=5.", guidance="Teach Step 2: dp[3] = 2 + 1 = 3 and dp[4] = 3 + 2 = 5. Ask the student to compute dp[5]."),
+        ],
+        course_steps=[
+            (
+                "Lesson Step 1 — Base Cases & Transition Recurrence:\n"
+                "To reach step i, your very last move had to be either +1 step (from i - 1) or +2 steps (from i - 2), "
+                "so dp[i] = dp[i - 1] + dp[i - 2].\n"
+                "Starting from base cases dp[0] = 1 and dp[1] = 1, we get dp[2] = dp[1] + dp[0] = 1 + 1 = 2 ways.\n\n"
+                "Your turn: Using that same rule, compute dp[3], dp[4], and dp[5]."
+            ),
+            (
+                "Lesson Step 2 — Building the Table Bottom-Up:\n"
+                "• dp[3] = dp[2] + dp[1] = 2 + 1 = 3\n"
+                "• dp[4] = dp[3] + dp[2] = 3 + 2 = 5\n\n"
+                "Final check: What is dp[5], and what is the time complexity of filling this table?"
+            ),
         ],
         extensions=[
             ExtensionActivity(

@@ -41,6 +41,8 @@ def _build_concept_card() -> ConceptCard:
         category="Searching",
         difficulty="Beginner",
         viz_type="binary_search",
+        complexity="O(log n) time · O(1) space",
+        preview_snippet="[3, 8, 12, 17, 23, 31, 38, 42, 56] · target 31",
         learning_objective=(
             "By the end of the learning interaction, the learner should be able to explain "
             "how Binary Search works on a sorted array, trace the changes to its search "
@@ -274,21 +276,41 @@ def _build_concept_card() -> ConceptCard:
         hint_templates=[
             HintTemplate(
                 level=1,
-                pedagogical_goal="Guide the learner to calculate the first middle index and compare its value with the target.",
+                pedagogical_goal="Teach Step 1: calculating the first middle index, comparing array[mid] with 31, and updating low = mid + 1.",
                 guidance=(
-                    "Direct the learner to start from the initial index bounds (0 and 8), compute "
-                    "mid = floor((low + high) / 2), and compare the element at that middle position with 31."
+                    "Teach Step 1 like a course instructor: explain why we start at low = 0 and high = 8, "
+                    "compute mid = floor((0 + 8) / 2) = 4 (array[4] = 23), compare 23 < 31 to eliminate the left half, "
+                    "and update low = 5. Then invite the student to trace the next middle index from low = 5, high = 8."
                 ),
-                forbidden_reveals=["index 5", "3 iterations", "mid = 6", "array[6] = 38"],
+                forbidden_reveals=["found at index 5", "3 middle elements inspected"],
             ),
             HintTemplate(
                 level=2,
-                pedagogical_goal="Help the learner narrow the remaining search range based on the comparison without revealing the final answer.",
+                pedagogical_goal="Teach Step 2: narrowing the right half (mid = 6, array[6] = 38 -> high = 5) and ask the student for the final step.",
                 guidance=(
-                    "Target the learner's specific gap: guide how low = mid + 1 or high = mid - 1 "
-                    "updates the remaining search window and prompt them to trace the subsequent middle checks until 31 is reached."
+                    "Teach Step 2 clearly: with low = 5 and high = 8, mid = floor((5 + 8) / 2) = 6 gives array[6] = 38. "
+                    "Since 31 < 38, discard the right half by setting high = 6 - 1 = 5. "
+                    "Now ask the student what happens when low = 5 and high = 5, and how many middle elements in total were inspected."
                 ),
-                forbidden_reveals=["found at index 5", "array[5] = 31", "3 middle elements inspected"],
+                forbidden_reveals=["found at index 5", "3 middle elements inspected"],
+            ),
+        ],
+        course_steps=[
+            (
+                "Lesson Step 1 — Halving from the Middle:\n"
+                "Because the array is sorted, we don't scan from index 0. We start with low = 0 and high = 8, "
+                "then jump to the middle: mid = floor((0 + 8) / 2) = 4, where array[4] = 23.\n"
+                "Since target 31 > 23, every element at indices 0..4 is too small, so we discard the left half "
+                "by updating low = 4 + 1 = 5 (keeping high = 8).\n\n"
+                "Your turn for Step 2: Using low = 5 and high = 8, what is the next mid index, its value, and how do the bounds update?"
+            ),
+            (
+                "Lesson Step 2 — Narrowing the Right Half:\n"
+                "Continuing with low = 5 and high = 8, we compute mid = floor((5 + 8) / 2) = 6, where array[6] = 38.\n"
+                "Since target 31 < 38, everything at index 6 and above is too large, so we discard the right half "
+                "by setting high = 6 - 1 = 5 (keeping low = 5).\n\n"
+                "Final check: Now low = 5 and high = 5. What happens in this iteration, at which index is 31 found, "
+                "and how many middle elements in total were inspected?"
             ),
         ],
         extensions=[

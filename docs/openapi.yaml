@@ -1,0 +1,5821 @@
+openapi: 3.1.0
+info:
+  title: AI Tutor — DSA Learning Platform API
+  description: Backend REST + SSE API for the AI-powered Data Structures and Algorithms
+    learning platform. Features versioned `/api/v1` routes, consistent JSON envelopes,
+    deterministic simulators, Socratic tutoring with SSE streaming, rubric-backed
+    assessments, practice submissions, and learner progress tracking.
+  version: 1.0.0
+paths:
+  /api/v1/health:
+    get:
+      tags:
+      - System
+      summary: Get Health
+      operationId: get_health_api_v1_health_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_HealthData_'
+  /api/v1/config:
+    get:
+      tags:
+      - System
+      summary: Get Config
+      operationId: get_config_api_v1_config_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_ConfigData_'
+  /api/v1/auth/register:
+    post:
+      tags:
+      - Authentication
+      summary: Register User
+      operationId: register_user_api_v1_auth_register_post
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: x-learner-token
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Learner-Token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_AuthTokenResponse_'
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Unprocessable Content
+  /api/v1/auth/login:
+    post:
+      tags:
+      - Authentication
+      summary: Login User
+      operationId: login_user_api_v1_auth_login_post
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: x-learner-token
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Learner-Token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_AuthTokenResponse_'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Unauthorized
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/auth/guest:
+    post:
+      tags:
+      - Authentication
+      summary: Create Guest User
+      operationId: create_guest_user_api_v1_auth_guest_post
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: x-learner-token
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Learner-Token
+      requestBody:
+        content:
+          application/json:
+            schema:
+              anyOf:
+              - $ref: '#/components/schemas/GuestAuthRequest'
+              - type: 'null'
+              title: Req
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_AuthTokenResponse_'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/auth/me:
+    get:
+      tags:
+      - Authentication
+      summary: Get Me
+      operationId: get_me_api_v1_auth_me_get
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: x-learner-token
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Learner-Token
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_UserProfile_'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Unauthorized
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/categories:
+    get:
+      tags:
+      - Curriculum
+      summary: List Categories
+      operationId: list_categories_api_v1_categories_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_list_CategorySummary__'
+  /api/v1/topics:
+    get:
+      tags:
+      - Curriculum
+      summary: List Topics
+      operationId: list_topics_api_v1_topics_get
+      parameters:
+      - name: search
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 120
+          - type: 'null'
+          title: Search
+      - name: category
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: Category
+      - name: difficulty
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - beginner
+            - intermediate
+            - advanced
+            type: string
+          - type: 'null'
+          title: Difficulty
+      - name: implementation_status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - full
+            - guided
+            - catalog_only
+            type: string
+          - type: 'null'
+          title: Implementation Status
+      - name: featured
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+          title: Featured
+      - name: sort_by
+        in: query
+        required: false
+        schema:
+          enum:
+          - recommended
+          - curriculum
+          - difficulty
+          - title
+          type: string
+          default: recommended
+          title: Sort By
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+          title: Page
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          default: 20
+          title: Page Size
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_list_TopicSummary__'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/topics/{topic_id}:
+    get:
+      tags:
+      - Curriculum
+      summary: Get Topic
+      operationId: get_topic_api_v1_topics__topic_id__get
+      parameters:
+      - name: topic_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Topic Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_TopicDetail_'
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Not Found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/topics/{topic_id}/prerequisites:
+    get:
+      tags:
+      - Curriculum
+      summary: Get Topic Prerequisites
+      operationId: get_topic_prerequisites_api_v1_topics__topic_id__prerequisites_get
+      parameters:
+      - name: topic_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Topic Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_list_TopicPrerequisiteItem__'
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Not Found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/topics/{topic_id}/learning-path:
+    get:
+      tags:
+      - Curriculum
+      summary: Get Topic Learning Path
+      operationId: get_topic_learning_path_api_v1_topics__topic_id__learning_path_get
+      parameters:
+      - name: topic_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Topic Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_LearningPathResponse_'
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Not Found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/topics/{topic_id}/lessons:
+    get:
+      tags:
+      - Curriculum
+      summary: Get Topic Lessons
+      operationId: get_topic_lessons_api_v1_topics__topic_id__lessons_get
+      parameters:
+      - name: topic_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Topic Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_list_LessonSummary__'
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Not Found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/topics/{topic_id}/problems:
+    get:
+      tags:
+      - Curriculum
+      summary: Get Topic Problems
+      operationId: get_topic_problems_api_v1_topics__topic_id__problems_get
+      parameters:
+      - name: topic_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Topic Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_list_ProblemSummary__'
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Not Found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/sessions:
+    post:
+      tags:
+      - Learning Sessions
+      summary: Create Session
+      operationId: create_session_api_v1_sessions_post
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: x-learner-token
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Learner-Token
+      requestBody:
+        content:
+          application/json:
+            schema:
+              anyOf:
+              - $ref: '#/components/schemas/CreateSessionV1Request'
+              - type: 'null'
+              title: Req
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_SessionResponse_'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Unauthorized
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Not Found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    get:
+      tags:
+      - Learning Sessions
+      summary: List Sessions
+      operationId: list_sessions_api_v1_sessions_get
+      parameters:
+      - name: topic_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Topic Id
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - active
+            - completed
+            type: string
+          - type: 'null'
+          title: Status
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+          title: Page
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Page Size
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: x-learner-token
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Learner-Token
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_list_SessionResponse__'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Unauthorized
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/sessions/{session_id}:
+    get:
+      tags:
+      - Learning Sessions
+      summary: Get Session
+      operationId: get_session_api_v1_sessions__session_id__get
+      parameters:
+      - name: session_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Session Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: x-learner-token
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Learner-Token
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_SessionResponse_'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Not Found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    patch:
+      tags:
+      - Learning Sessions
+      summary: Update Session
+      operationId: update_session_api_v1_sessions__session_id__patch
+      parameters:
+      - name: session_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Session Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: x-learner-token
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Learner-Token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateSessionV1Request'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_SessionResponse_'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Not Found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - Learning Sessions
+      summary: Delete Session
+      operationId: delete_session_api_v1_sessions__session_id__delete
+      parameters:
+      - name: session_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Session Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: x-learner-token
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Learner-Token
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_dict_str__str__'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Not Found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/sessions/{session_id}/complete:
+    post:
+      tags:
+      - Learning Sessions
+      summary: Complete Session
+      operationId: complete_session_api_v1_sessions__session_id__complete_post
+      parameters:
+      - name: session_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Session Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: x-learner-token
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Learner-Token
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_SessionResponse_'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Not Found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/lessons/{lesson_id}:
+    get:
+      tags:
+      - Lessons
+      summary: Get Lesson
+      operationId: get_lesson_api_v1_lessons__lesson_id__get
+      parameters:
+      - name: lesson_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Lesson Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_LessonDetail_'
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Not Found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/sessions/{session_id}/lessons/{lesson_id}/start:
+    post:
+      tags:
+      - Lessons
+      summary: Start Session Lesson
+      operationId: start_session_lesson_api_v1_sessions__session_id__lessons__lesson_id__start_post
+      parameters:
+      - name: session_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Session Id
+      - name: lesson_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Lesson Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: x-learner-token
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Learner-Token
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_LessonProgressResult_'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Not Found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/sessions/{session_id}/lessons/{lesson_id}/complete:
+    post:
+      tags:
+      - Lessons
+      summary: Complete Session Lesson
+      operationId: complete_session_lesson_api_v1_sessions__session_id__lessons__lesson_id__complete_post
+      parameters:
+      - name: session_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Session Id
+      - name: lesson_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Lesson Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: x-learner-token
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Learner-Token
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_LessonProgressResult_'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Not Found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/sessions/{session_id}/messages:
+    get:
+      tags:
+      - AI Tutor
+      summary: Get Session Messages
+      operationId: get_session_messages_api_v1_sessions__session_id__messages_get
+      parameters:
+      - name: session_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Session Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: x-learner-token
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Learner-Token
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_MessagesListResponse_'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Not Found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - AI Tutor
+      summary: Send Tutor Message
+      operationId: send_tutor_message_api_v1_sessions__session_id__messages_post
+      parameters:
+      - name: session_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Session Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: x-learner-token
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Learner-Token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendMessageRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_TutorMessageResponse_'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Conflict
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Too Many Requests
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/sessions/{session_id}/messages/stream:
+    post:
+      tags:
+      - AI Tutor
+      summary: Stream Tutor Message
+      operationId: stream_tutor_message_api_v1_sessions__session_id__messages_stream_post
+      parameters:
+      - name: session_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Session Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: x-learner-token
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Learner-Token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendMessageRequest'
+      responses:
+        '200':
+          description: Server-Sent Events stream of tutor message_start, content_delta,
+            tutor_state, message_complete, or error events.
+          content:
+            application/json:
+              schema: {}
+            text/event-stream:
+              schema:
+                type: string
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Conflict
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Too Many Requests
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/topics/{topic_id}/visualization:
+    get:
+      tags:
+      - Simulations & Visualization
+      summary: Get Topic Visualization
+      operationId: get_topic_visualization_api_v1_topics__topic_id__visualization_get
+      parameters:
+      - name: topic_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Topic Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_TopicVisualizationResponse_'
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Not Found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/simulations:
+    post:
+      tags:
+      - Simulations & Visualization
+      summary: Create Simulation
+      operationId: create_simulation_api_v1_simulations_post
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: x-learner-token
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Learner-Token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSimulationRequest'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_SimulationTraceResponse_'
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Bad Request
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Unprocessable Content
+  /api/v1/simulations/{simulation_id}:
+    get:
+      tags:
+      - Simulations & Visualization
+      summary: Get Simulation
+      operationId: get_simulation_api_v1_simulations__simulation_id__get
+      parameters:
+      - name: simulation_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Simulation Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: x-learner-token
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Learner-Token
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_SimulationTraceResponse_'
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Not Found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/simulations/{simulation_id}/step:
+    post:
+      tags:
+      - Simulations & Visualization
+      summary: Step Simulation
+      operationId: step_simulation_api_v1_simulations__simulation_id__step_post
+      parameters:
+      - name: simulation_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Simulation Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: x-learner-token
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Learner-Token
+      requestBody:
+        content:
+          application/json:
+            schema:
+              anyOf:
+              - $ref: '#/components/schemas/StepSimulationRequest'
+              - type: 'null'
+              title: Req
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_SimulationTraceResponse_'
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Bad Request
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Not Found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/simulations/{simulation_id}/reset:
+    post:
+      tags:
+      - Simulations & Visualization
+      summary: Reset Simulation
+      operationId: reset_simulation_api_v1_simulations__simulation_id__reset_post
+      parameters:
+      - name: simulation_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Simulation Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: x-learner-token
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Learner-Token
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_SimulationTraceResponse_'
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Not Found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/problems:
+    get:
+      tags:
+      - Practice & Submissions
+      summary: List Problems
+      operationId: list_problems_api_v1_problems_get
+      parameters:
+      - name: topic_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Topic Id
+      - name: difficulty
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - easy
+            - medium
+            - hard
+            type: string
+          - type: 'null'
+          title: Difficulty
+      - name: search
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 120
+          - type: 'null'
+          title: Search
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+          title: Page
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Page Size
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_list_ProblemSummary__'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/problems/{problem_id}:
+    get:
+      tags:
+      - Practice & Submissions
+      summary: Get Problem
+      operationId: get_problem_api_v1_problems__problem_id__get
+      parameters:
+      - name: problem_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Problem Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_ProblemDetail_'
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Not Found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/problems/{problem_id}/submissions:
+    post:
+      tags:
+      - Practice & Submissions
+      summary: Create Submission
+      operationId: create_submission_api_v1_problems__problem_id__submissions_post
+      parameters:
+      - name: problem_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Problem Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: x-learner-token
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Learner-Token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSubmissionRequest'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_SubmissionResponse_'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Not Found
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Too Many Requests
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/submissions/{submission_id}:
+    get:
+      tags:
+      - Practice & Submissions
+      summary: Get Submission
+      operationId: get_submission_api_v1_submissions__submission_id__get
+      parameters:
+      - name: submission_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Submission Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: x-learner-token
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Learner-Token
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_SubmissionResponse_'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Not Found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/submissions/{submission_id}/hint:
+    post:
+      tags:
+      - Practice & Submissions
+      summary: Hint Submission
+      operationId: hint_submission_api_v1_submissions__submission_id__hint_post
+      parameters:
+      - name: submission_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Submission Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: x-learner-token
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Learner-Token
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_SubmissionHintResponse_'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Not Found
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Too Many Requests
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/submissions/{submission_id}/explain:
+    post:
+      tags:
+      - Practice & Submissions
+      summary: Explain Submission
+      operationId: explain_submission_api_v1_submissions__submission_id__explain_post
+      parameters:
+      - name: submission_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Submission Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: x-learner-token
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Learner-Token
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_SubmissionExplainResponse_'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Not Found
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Too Many Requests
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/sessions/{session_id}/assessments:
+    post:
+      tags:
+      - Assessments
+      summary: Create Assessment
+      operationId: create_assessment_api_v1_sessions__session_id__assessments_post
+      parameters:
+      - name: session_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Session Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: x-learner-token
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Learner-Token
+      requestBody:
+        content:
+          application/json:
+            schema:
+              anyOf:
+              - $ref: '#/components/schemas/CreateAssessmentRequest'
+              - type: 'null'
+              title: Req
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_AssessmentPublicResponse_'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Unprocessable Content
+  /api/v1/assessments/{assessment_id}:
+    get:
+      tags:
+      - Assessments
+      summary: Get Assessment
+      operationId: get_assessment_api_v1_assessments__assessment_id__get
+      parameters:
+      - name: assessment_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Assessment Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: x-learner-token
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Learner-Token
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_AssessmentPublicResponse_'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Not Found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/assessments/{assessment_id}/answers:
+    post:
+      tags:
+      - Assessments
+      summary: Submit Assessment Answers
+      operationId: submit_assessment_answers_api_v1_assessments__assessment_id__answers_post
+      parameters:
+      - name: assessment_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Assessment Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: x-learner-token
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Learner-Token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitAnswersRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_AssessmentResultsResponse_'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Not Found
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Too Many Requests
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/assessments/{assessment_id}/results:
+    get:
+      tags:
+      - Assessments
+      summary: Get Assessment Results
+      operationId: get_assessment_results_api_v1_assessments__assessment_id__results_get
+      parameters:
+      - name: assessment_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Assessment Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: x-learner-token
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Learner-Token
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_AssessmentResultsResponse_'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Not Found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/users/me/progress:
+    get:
+      tags:
+      - Progress & Recommendations
+      summary: Get My Progress
+      operationId: get_my_progress_api_v1_users_me_progress_get
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: x-learner-token
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Learner-Token
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_ProgressSummaryResponse_'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Unauthorized
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/users/me/history:
+    get:
+      tags:
+      - Progress & Recommendations
+      summary: Get My History
+      operationId: get_my_history_api_v1_users_me_history_get
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: x-learner-token
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Learner-Token
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_list_HistoryEventItem__'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Unauthorized
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/users/me/recommendations:
+    get:
+      tags:
+      - Progress & Recommendations
+      summary: Get My Recommendations
+      operationId: get_my_recommendations_api_v1_users_me_recommendations_get
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 20
+          minimum: 1
+          default: 6
+          title: Limit
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: x-learner-token
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Learner-Token
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_list_RecommendationItem__'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Unauthorized
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/users/me/weak-topics:
+    get:
+      tags:
+      - Progress & Recommendations
+      summary: Get My Weak Topics
+      operationId: get_my_weak_topics_api_v1_users_me_weak_topics_get
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: x-learner-token
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Learner-Token
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_list_WeakTopicItem__'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Unauthorized
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/users/me/mastery:
+    get:
+      tags:
+      - Progress & Recommendations
+      summary: Get My Mastery
+      operationId: get_my_mastery_api_v1_users_me_mastery_get
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: x-learner-token
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Learner-Token
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_MasteryOverviewResponse_'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Unauthorized
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/code/languages:
+    get:
+      tags:
+      - Code Execution
+      summary: Get Supported Languages
+      operationId: get_supported_languages_api_v1_code_languages_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_LanguagesResponse_'
+  /api/v1/code/run:
+    post:
+      tags:
+      - Code Execution
+      summary: Run Code
+      operationId: run_code_api_v1_code_run_post
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: x-learner-token
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Learner-Token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CodeRunRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_CodeExecutionResponse_'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Unauthorized
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Too Many Requests
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Service Unavailable
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/code/submit:
+    post:
+      tags:
+      - Code Execution
+      summary: Submit Code
+      operationId: submit_code_api_v1_code_submit_post
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: x-learner-token
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Learner-Token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CodeSubmitRequest'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_SubmissionResponse_'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Not Found
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Too Many Requests
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+          description: Service Unavailable
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+components:
+  schemas:
+    AnswerEvaluationResult:
+      properties:
+        question_id:
+          type: string
+          title: Question Id
+        question_type:
+          type: string
+          enum:
+          - conceptual
+          - mcq
+          - code_tracing
+          - complexity_analysis
+          - code_implementation
+          - debugging
+          - application
+          title: Question Type
+        is_correct:
+          type: boolean
+          title: Is Correct
+        score:
+          type: number
+          title: Score
+        max_score:
+          type: number
+          title: Max Score
+        feedback:
+          type: string
+          title: Feedback
+        misconceptions_detected:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          title: Misconceptions Detected
+        rubric_breakdown:
+          additionalProperties: true
+          type: object
+          title: Rubric Breakdown
+        deterministic_checks:
+          additionalProperties: true
+          type: object
+          title: Deterministic Checks
+        evaluated_by:
+          type: string
+          enum:
+          - deterministic
+          - semantic_ai
+          - hybrid
+          - rubric_fallback
+          title: Evaluated By
+      type: object
+      required:
+      - question_id
+      - question_type
+      - is_correct
+      - score
+      - max_score
+      - feedback
+      - evaluated_by
+      title: AnswerEvaluationResult
+    ApiErrorResponse:
+      properties:
+        success:
+          type: boolean
+          title: Success
+          default: false
+        error:
+          $ref: '#/components/schemas/ErrorBody'
+        meta:
+          $ref: '#/components/schemas/MetaInfo'
+      type: object
+      required:
+      - error
+      - meta
+      title: ApiErrorResponse
+    ApiResponse_AssessmentPublicResponse_:
+      properties:
+        success:
+          type: boolean
+          title: Success
+          default: true
+        data:
+          $ref: '#/components/schemas/AssessmentPublicResponse'
+        meta:
+          $ref: '#/components/schemas/MetaInfo'
+      type: object
+      required:
+      - data
+      - meta
+      title: ApiResponse[AssessmentPublicResponse]
+    ApiResponse_AssessmentResultsResponse_:
+      properties:
+        success:
+          type: boolean
+          title: Success
+          default: true
+        data:
+          $ref: '#/components/schemas/AssessmentResultsResponse'
+        meta:
+          $ref: '#/components/schemas/MetaInfo'
+      type: object
+      required:
+      - data
+      - meta
+      title: ApiResponse[AssessmentResultsResponse]
+    ApiResponse_AuthTokenResponse_:
+      properties:
+        success:
+          type: boolean
+          title: Success
+          default: true
+        data:
+          $ref: '#/components/schemas/AuthTokenResponse'
+        meta:
+          $ref: '#/components/schemas/MetaInfo'
+      type: object
+      required:
+      - data
+      - meta
+      title: ApiResponse[AuthTokenResponse]
+    ApiResponse_CodeExecutionResponse_:
+      properties:
+        success:
+          type: boolean
+          title: Success
+          default: true
+        data:
+          $ref: '#/components/schemas/CodeExecutionResponse'
+        meta:
+          $ref: '#/components/schemas/MetaInfo'
+      type: object
+      required:
+      - data
+      - meta
+      title: ApiResponse[CodeExecutionResponse]
+    ApiResponse_ConfigData_:
+      properties:
+        success:
+          type: boolean
+          title: Success
+          default: true
+        data:
+          $ref: '#/components/schemas/ConfigData'
+        meta:
+          $ref: '#/components/schemas/MetaInfo'
+      type: object
+      required:
+      - data
+      - meta
+      title: ApiResponse[ConfigData]
+    ApiResponse_HealthData_:
+      properties:
+        success:
+          type: boolean
+          title: Success
+          default: true
+        data:
+          $ref: '#/components/schemas/HealthData'
+        meta:
+          $ref: '#/components/schemas/MetaInfo'
+      type: object
+      required:
+      - data
+      - meta
+      title: ApiResponse[HealthData]
+    ApiResponse_LanguagesResponse_:
+      properties:
+        success:
+          type: boolean
+          title: Success
+          default: true
+        data:
+          $ref: '#/components/schemas/LanguagesResponse'
+        meta:
+          $ref: '#/components/schemas/MetaInfo'
+      type: object
+      required:
+      - data
+      - meta
+      title: ApiResponse[LanguagesResponse]
+    ApiResponse_LearningPathResponse_:
+      properties:
+        success:
+          type: boolean
+          title: Success
+          default: true
+        data:
+          $ref: '#/components/schemas/LearningPathResponse'
+        meta:
+          $ref: '#/components/schemas/MetaInfo'
+      type: object
+      required:
+      - data
+      - meta
+      title: ApiResponse[LearningPathResponse]
+    ApiResponse_LessonDetail_:
+      properties:
+        success:
+          type: boolean
+          title: Success
+          default: true
+        data:
+          $ref: '#/components/schemas/LessonDetail'
+        meta:
+          $ref: '#/components/schemas/MetaInfo'
+      type: object
+      required:
+      - data
+      - meta
+      title: ApiResponse[LessonDetail]
+    ApiResponse_LessonProgressResult_:
+      properties:
+        success:
+          type: boolean
+          title: Success
+          default: true
+        data:
+          $ref: '#/components/schemas/LessonProgressResult'
+        meta:
+          $ref: '#/components/schemas/MetaInfo'
+      type: object
+      required:
+      - data
+      - meta
+      title: ApiResponse[LessonProgressResult]
+    ApiResponse_MasteryOverviewResponse_:
+      properties:
+        success:
+          type: boolean
+          title: Success
+          default: true
+        data:
+          $ref: '#/components/schemas/MasteryOverviewResponse'
+        meta:
+          $ref: '#/components/schemas/MetaInfo'
+      type: object
+      required:
+      - data
+      - meta
+      title: ApiResponse[MasteryOverviewResponse]
+    ApiResponse_MessagesListResponse_:
+      properties:
+        success:
+          type: boolean
+          title: Success
+          default: true
+        data:
+          $ref: '#/components/schemas/MessagesListResponse'
+        meta:
+          $ref: '#/components/schemas/MetaInfo'
+      type: object
+      required:
+      - data
+      - meta
+      title: ApiResponse[MessagesListResponse]
+    ApiResponse_ProblemDetail_:
+      properties:
+        success:
+          type: boolean
+          title: Success
+          default: true
+        data:
+          $ref: '#/components/schemas/ProblemDetail'
+        meta:
+          $ref: '#/components/schemas/MetaInfo'
+      type: object
+      required:
+      - data
+      - meta
+      title: ApiResponse[ProblemDetail]
+    ApiResponse_ProgressSummaryResponse_:
+      properties:
+        success:
+          type: boolean
+          title: Success
+          default: true
+        data:
+          $ref: '#/components/schemas/ProgressSummaryResponse'
+        meta:
+          $ref: '#/components/schemas/MetaInfo'
+      type: object
+      required:
+      - data
+      - meta
+      title: ApiResponse[ProgressSummaryResponse]
+    ApiResponse_SessionResponse_:
+      properties:
+        success:
+          type: boolean
+          title: Success
+          default: true
+        data:
+          $ref: '#/components/schemas/SessionResponse'
+        meta:
+          $ref: '#/components/schemas/MetaInfo'
+      type: object
+      required:
+      - data
+      - meta
+      title: ApiResponse[SessionResponse]
+    ApiResponse_SimulationTraceResponse_:
+      properties:
+        success:
+          type: boolean
+          title: Success
+          default: true
+        data:
+          $ref: '#/components/schemas/SimulationTraceResponse'
+        meta:
+          $ref: '#/components/schemas/MetaInfo'
+      type: object
+      required:
+      - data
+      - meta
+      title: ApiResponse[SimulationTraceResponse]
+    ApiResponse_SubmissionExplainResponse_:
+      properties:
+        success:
+          type: boolean
+          title: Success
+          default: true
+        data:
+          $ref: '#/components/schemas/SubmissionExplainResponse'
+        meta:
+          $ref: '#/components/schemas/MetaInfo'
+      type: object
+      required:
+      - data
+      - meta
+      title: ApiResponse[SubmissionExplainResponse]
+    ApiResponse_SubmissionHintResponse_:
+      properties:
+        success:
+          type: boolean
+          title: Success
+          default: true
+        data:
+          $ref: '#/components/schemas/SubmissionHintResponse'
+        meta:
+          $ref: '#/components/schemas/MetaInfo'
+      type: object
+      required:
+      - data
+      - meta
+      title: ApiResponse[SubmissionHintResponse]
+    ApiResponse_SubmissionResponse_:
+      properties:
+        success:
+          type: boolean
+          title: Success
+          default: true
+        data:
+          $ref: '#/components/schemas/SubmissionResponse'
+        meta:
+          $ref: '#/components/schemas/MetaInfo'
+      type: object
+      required:
+      - data
+      - meta
+      title: ApiResponse[SubmissionResponse]
+    ApiResponse_TopicDetail_:
+      properties:
+        success:
+          type: boolean
+          title: Success
+          default: true
+        data:
+          $ref: '#/components/schemas/TopicDetail'
+        meta:
+          $ref: '#/components/schemas/MetaInfo'
+      type: object
+      required:
+      - data
+      - meta
+      title: ApiResponse[TopicDetail]
+    ApiResponse_TopicVisualizationResponse_:
+      properties:
+        success:
+          type: boolean
+          title: Success
+          default: true
+        data:
+          $ref: '#/components/schemas/TopicVisualizationResponse'
+        meta:
+          $ref: '#/components/schemas/MetaInfo'
+      type: object
+      required:
+      - data
+      - meta
+      title: ApiResponse[TopicVisualizationResponse]
+    ApiResponse_TutorMessageResponse_:
+      properties:
+        success:
+          type: boolean
+          title: Success
+          default: true
+        data:
+          $ref: '#/components/schemas/TutorMessageResponse'
+        meta:
+          $ref: '#/components/schemas/MetaInfo'
+      type: object
+      required:
+      - data
+      - meta
+      title: ApiResponse[TutorMessageResponse]
+    ApiResponse_UserProfile_:
+      properties:
+        success:
+          type: boolean
+          title: Success
+          default: true
+        data:
+          $ref: '#/components/schemas/UserProfile'
+        meta:
+          $ref: '#/components/schemas/MetaInfo'
+      type: object
+      required:
+      - data
+      - meta
+      title: ApiResponse[UserProfile]
+    ApiResponse_dict_str__str__:
+      properties:
+        success:
+          type: boolean
+          title: Success
+          default: true
+        data:
+          additionalProperties:
+            type: string
+          type: object
+          title: Data
+        meta:
+          $ref: '#/components/schemas/MetaInfo'
+      type: object
+      required:
+      - data
+      - meta
+      title: ApiResponse[dict[str, str]]
+    ApiResponse_list_CategorySummary__:
+      properties:
+        success:
+          type: boolean
+          title: Success
+          default: true
+        data:
+          items:
+            $ref: '#/components/schemas/CategorySummary'
+          type: array
+          title: Data
+        meta:
+          $ref: '#/components/schemas/MetaInfo'
+      type: object
+      required:
+      - data
+      - meta
+      title: ApiResponse[list[CategorySummary]]
+    ApiResponse_list_HistoryEventItem__:
+      properties:
+        success:
+          type: boolean
+          title: Success
+          default: true
+        data:
+          items:
+            $ref: '#/components/schemas/HistoryEventItem'
+          type: array
+          title: Data
+        meta:
+          $ref: '#/components/schemas/MetaInfo'
+      type: object
+      required:
+      - data
+      - meta
+      title: ApiResponse[list[HistoryEventItem]]
+    ApiResponse_list_LessonSummary__:
+      properties:
+        success:
+          type: boolean
+          title: Success
+          default: true
+        data:
+          items:
+            $ref: '#/components/schemas/LessonSummary'
+          type: array
+          title: Data
+        meta:
+          $ref: '#/components/schemas/MetaInfo'
+      type: object
+      required:
+      - data
+      - meta
+      title: ApiResponse[list[LessonSummary]]
+    ApiResponse_list_ProblemSummary__:
+      properties:
+        success:
+          type: boolean
+          title: Success
+          default: true
+        data:
+          items:
+            $ref: '#/components/schemas/ProblemSummary'
+          type: array
+          title: Data
+        meta:
+          $ref: '#/components/schemas/MetaInfo'
+      type: object
+      required:
+      - data
+      - meta
+      title: ApiResponse[list[ProblemSummary]]
+    ApiResponse_list_RecommendationItem__:
+      properties:
+        success:
+          type: boolean
+          title: Success
+          default: true
+        data:
+          items:
+            $ref: '#/components/schemas/RecommendationItem'
+          type: array
+          title: Data
+        meta:
+          $ref: '#/components/schemas/MetaInfo'
+      type: object
+      required:
+      - data
+      - meta
+      title: ApiResponse[list[RecommendationItem]]
+    ApiResponse_list_SessionResponse__:
+      properties:
+        success:
+          type: boolean
+          title: Success
+          default: true
+        data:
+          items:
+            $ref: '#/components/schemas/SessionResponse'
+          type: array
+          title: Data
+        meta:
+          $ref: '#/components/schemas/MetaInfo'
+      type: object
+      required:
+      - data
+      - meta
+      title: ApiResponse[list[SessionResponse]]
+    ApiResponse_list_TopicPrerequisiteItem__:
+      properties:
+        success:
+          type: boolean
+          title: Success
+          default: true
+        data:
+          items:
+            $ref: '#/components/schemas/TopicPrerequisiteItem'
+          type: array
+          title: Data
+        meta:
+          $ref: '#/components/schemas/MetaInfo'
+      type: object
+      required:
+      - data
+      - meta
+      title: ApiResponse[list[TopicPrerequisiteItem]]
+    ApiResponse_list_TopicSummary__:
+      properties:
+        success:
+          type: boolean
+          title: Success
+          default: true
+        data:
+          items:
+            $ref: '#/components/schemas/TopicSummary'
+          type: array
+          title: Data
+        meta:
+          $ref: '#/components/schemas/MetaInfo'
+      type: object
+      required:
+      - data
+      - meta
+      title: ApiResponse[list[TopicSummary]]
+    ApiResponse_list_WeakTopicItem__:
+      properties:
+        success:
+          type: boolean
+          title: Success
+          default: true
+        data:
+          items:
+            $ref: '#/components/schemas/WeakTopicItem'
+          type: array
+          title: Data
+        meta:
+          $ref: '#/components/schemas/MetaInfo'
+      type: object
+      required:
+      - data
+      - meta
+      title: ApiResponse[list[WeakTopicItem]]
+    AssessmentPublicResponse:
+      properties:
+        assessment_id:
+          type: string
+          title: Assessment Id
+        session_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Session Id
+        topic_id:
+          type: string
+          title: Topic Id
+        title:
+          type: string
+          title: Title
+        difficulty:
+          type: string
+          title: Difficulty
+        status:
+          type: string
+          enum:
+          - in_progress
+          - completed
+          title: Status
+        questions:
+          items:
+            $ref: '#/components/schemas/AssessmentQuestionPublic'
+          type: array
+          title: Questions
+        overall_score:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Overall Score
+        understanding_level:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Understanding Level
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        completed_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Completed At
+      type: object
+      required:
+      - assessment_id
+      - topic_id
+      - title
+      - difficulty
+      - status
+      - questions
+      - created_at
+      title: AssessmentPublicResponse
+    AssessmentQuestionPublic:
+      properties:
+        question_id:
+          type: string
+          title: Question Id
+        question_type:
+          type: string
+          enum:
+          - conceptual
+          - mcq
+          - code_tracing
+          - complexity_analysis
+          - code_implementation
+          - debugging
+          - application
+          title: Question Type
+        prompt:
+          type: string
+          title: Prompt
+        options:
+          items:
+            type: string
+          type: array
+          title: Options
+        code_snippet:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Code Snippet
+        language:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Language
+        max_score:
+          type: number
+          title: Max Score
+          default: 1.0
+        rubric_dimensions:
+          items:
+            type: string
+          type: array
+          title: Rubric Dimensions
+      type: object
+      required:
+      - question_id
+      - question_type
+      - prompt
+      title: AssessmentQuestionPublic
+    AssessmentResultsResponse:
+      properties:
+        assessment_id:
+          type: string
+          title: Assessment Id
+        topic_id:
+          type: string
+          title: Topic Id
+        status:
+          type: string
+          enum:
+          - in_progress
+          - completed
+          title: Status
+        overall_score:
+          type: number
+          title: Overall Score
+        total_earned:
+          type: number
+          title: Total Earned
+        total_possible:
+          type: number
+          title: Total Possible
+        understanding_level:
+          type: string
+          title: Understanding Level
+        summary_feedback:
+          type: string
+          title: Summary Feedback
+        results:
+          items:
+            $ref: '#/components/schemas/AnswerEvaluationResult'
+          type: array
+          title: Results
+        recommended_next_step:
+          type: string
+          title: Recommended Next Step
+        completed_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Completed At
+      type: object
+      required:
+      - assessment_id
+      - topic_id
+      - status
+      - overall_score
+      - total_earned
+      - total_possible
+      - understanding_level
+      - summary_feedback
+      - results
+      - recommended_next_step
+      title: AssessmentResultsResponse
+    AuthTokenResponse:
+      properties:
+        access_token:
+          type: string
+          title: Access Token
+        token_type:
+          type: string
+          title: Token Type
+          default: bearer
+        expires_at:
+          type: string
+          format: date-time
+          title: Expires At
+        user:
+          $ref: '#/components/schemas/UserProfile'
+      type: object
+      required:
+      - access_token
+      - expires_at
+      - user
+      title: AuthTokenResponse
+    CategorySummary:
+      properties:
+        category_id:
+          type: string
+          title: Category Id
+        name:
+          type: string
+          title: Name
+        description:
+          type: string
+          title: Description
+        order_index:
+          type: integer
+          title: Order Index
+        icon:
+          type: string
+          title: Icon
+        topic_count:
+          type: integer
+          title: Topic Count
+        implemented_topic_count:
+          type: integer
+          title: Implemented Topic Count
+      type: object
+      required:
+      - category_id
+      - name
+      - description
+      - order_index
+      - icon
+      - topic_count
+      - implemented_topic_count
+      title: CategorySummary
+    CodeExecutionResponse:
+      properties:
+        language:
+          type: string
+          title: Language
+        status:
+          type: string
+          enum:
+          - completed
+          - runtime_error
+          - compilation_error
+          - time_limit_exceeded
+          - memory_limit_exceeded
+          - blocked
+          - execution_unavailable
+          title: Status
+        accepted:
+          type: boolean
+          title: Accepted
+        isolation_level:
+          type: string
+          enum:
+          - docker
+          - local_restricted
+          - disabled
+          title: Isolation Level
+        stdout:
+          type: string
+          title: Stdout
+          default: ''
+        stderr:
+          type: string
+          title: Stderr
+          default: ''
+        exit_code:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Exit Code
+        execution_time_ms:
+          type: integer
+          title: Execution Time Ms
+          default: 0
+        timed_out:
+          type: boolean
+          title: Timed Out
+          default: false
+        blocked_reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Blocked Reason
+      type: object
+      required:
+      - language
+      - status
+      - accepted
+      - isolation_level
+      title: CodeExecutionResponse
+    CodeRunRequest:
+      properties:
+        language:
+          type: string
+          enum:
+          - python
+          - javascript
+          - cpp
+          - java
+          title: Language
+          default: python
+        code:
+          type: string
+          maxLength: 16000
+          minLength: 1
+          title: Code
+        stdin:
+          type: string
+          maxLength: 4000
+          title: Stdin
+          default: ''
+      type: object
+      required:
+      - code
+      title: CodeRunRequest
+    CodeSubmitRequest:
+      properties:
+        problem_id:
+          type: string
+          maxLength: 96
+          minLength: 1
+          title: Problem Id
+        language:
+          type: string
+          enum:
+          - python
+          - javascript
+          - cpp
+          - java
+          title: Language
+        code:
+          type: string
+          maxLength: 16000
+          minLength: 1
+          title: Code
+        session_id:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: Session Id
+      type: object
+      required:
+      - problem_id
+      - language
+      - code
+      title: CodeSubmitRequest
+    ComplexityMetadata:
+      properties:
+        time_best:
+          type: string
+          title: Time Best
+        time_average:
+          type: string
+          title: Time Average
+        time_worst:
+          type: string
+          title: Time Worst
+        space:
+          type: string
+          title: Space
+        notes:
+          type: string
+          title: Notes
+          default: ''
+      type: object
+      required:
+      - time_best
+      - time_average
+      - time_worst
+      - space
+      title: ComplexityMetadata
+    ConfigData:
+      properties:
+        api_version:
+          type: string
+          title: Api Version
+          default: v1
+        supported_languages:
+          items:
+            type: string
+          type: array
+          title: Supported Languages
+        learner_levels:
+          items:
+            type: string
+          type: array
+          title: Learner Levels
+        learning_modes:
+          items:
+            type: string
+          type: array
+          title: Learning Modes
+        featured_topic_id:
+          type: string
+          title: Featured Topic Id
+        features:
+          additionalProperties:
+            type: boolean
+          type: object
+          title: Features
+        auth_modes:
+          items:
+            type: string
+          type: array
+          title: Auth Modes
+        streaming_protocols:
+          additionalProperties:
+            type: boolean
+          type: object
+          title: Streaming Protocols
+        code_execution_mode:
+          type: string
+          title: Code Execution Mode
+      type: object
+      required:
+      - supported_languages
+      - learner_levels
+      - learning_modes
+      - featured_topic_id
+      - auth_modes
+      - streaming_protocols
+      - code_execution_mode
+      title: ConfigData
+    CreateAssessmentRequest:
+      properties:
+        topic_id:
+          anyOf:
+          - type: string
+            maxLength: 96
+          - type: 'null'
+          title: Topic Id
+        difficulty:
+          type: string
+          enum:
+          - beginner
+          - intermediate
+          - advanced
+          title: Difficulty
+          default: beginner
+        question_types:
+          anyOf:
+          - items:
+              type: string
+              enum:
+              - conceptual
+              - mcq
+              - code_tracing
+              - complexity_analysis
+              - code_implementation
+              - debugging
+              - application
+            type: array
+          - type: 'null'
+          title: Question Types
+        question_count:
+          type: integer
+          maximum: 8.0
+          minimum: 1.0
+          title: Question Count
+          default: 3
+      type: object
+      title: CreateAssessmentRequest
+    CreateSessionV1Request:
+      properties:
+        topic_id:
+          anyOf:
+          - type: string
+            maxLength: 96
+          - type: 'null'
+          title: Topic Id
+          default: binary_search
+        custom_topic:
+          anyOf:
+          - type: string
+            maxLength: 160
+          - type: 'null'
+          title: Custom Topic
+        custom_question:
+          anyOf:
+          - type: string
+            maxLength: 2000
+          - type: 'null'
+          title: Custom Question
+        language:
+          type: string
+          enum:
+          - python
+          - javascript
+          - cpp
+          - java
+          title: Language
+          default: python
+        learner_level:
+          $ref: '#/components/schemas/LearnerLevel'
+          default: beginner
+        learning_mode:
+          $ref: '#/components/schemas/LearningMode'
+          default: teaching
+        current_lesson_id:
+          anyOf:
+          - type: string
+            maxLength: 96
+          - type: 'null'
+          title: Current Lesson Id
+      type: object
+      title: CreateSessionV1Request
+    CreateSimulationRequest:
+      properties:
+        topic_id:
+          anyOf:
+          - type: string
+            maxLength: 96
+          - type: 'null'
+          title: Topic Id
+        algorithm_id:
+          anyOf:
+          - type: string
+            maxLength: 96
+          - type: 'null'
+          title: Algorithm Id
+        session_id:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: Session Id
+        input_data:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Input Data
+        start_at_step:
+          type: integer
+          minimum: 0.0
+          title: Start At Step
+          default: 0
+      type: object
+      title: CreateSimulationRequest
+    CreateSubmissionRequest:
+      properties:
+        language:
+          type: string
+          enum:
+          - python
+          - javascript
+          - cpp
+          - java
+          title: Language
+        code:
+          type: string
+          maxLength: 16000
+          minLength: 1
+          title: Code
+        session_id:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: Session Id
+      type: object
+      required:
+      - language
+      - code
+      title: CreateSubmissionRequest
+    DependencyHealth:
+      properties:
+        status:
+          type: string
+          title: Status
+        detail:
+          type: string
+          title: Detail
+          default: ''
+      type: object
+      required:
+      - status
+      title: DependencyHealth
+    DetectedMisconception:
+      properties:
+        code:
+          type: string
+          title: Code
+        title:
+          type: string
+          title: Title
+        confidence:
+          type: number
+          maximum: 1.0
+          minimum: 0.0
+          title: Confidence
+        remediation_focus:
+          type: string
+          title: Remediation Focus
+      type: object
+      required:
+      - code
+      - title
+      - confidence
+      - remediation_focus
+      title: DetectedMisconception
+    ErrorBody:
+      properties:
+        code:
+          type: string
+          title: Code
+        message:
+          type: string
+          title: Message
+        details:
+          items:
+            $ref: '#/components/schemas/ErrorDetail'
+          type: array
+          title: Details
+      type: object
+      required:
+      - code
+      - message
+      title: ErrorBody
+    ErrorDetail:
+      properties:
+        field:
+          type: string
+          title: Field
+          default: ''
+        issue:
+          type: string
+          title: Issue
+      type: object
+      required:
+      - issue
+      title: ErrorDetail
+    GuestAuthRequest:
+      properties:
+        display_name:
+          type: string
+          maxLength: 120
+          title: Display Name
+          default: Guest Learner
+        preferred_language:
+          type: string
+          enum:
+          - python
+          - javascript
+          - cpp
+          - java
+          title: Preferred Language
+          default: python
+        learner_level:
+          type: string
+          enum:
+          - beginner
+          - intermediate
+          - advanced
+          title: Learner Level
+          default: beginner
+      type: object
+      title: GuestAuthRequest
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    HealthData:
+      properties:
+        status:
+          type: string
+          title: Status
+        version:
+          type: string
+          title: Version
+        environment:
+          type: string
+          title: Environment
+        database:
+          $ref: '#/components/schemas/DependencyHealth'
+        ai_provider:
+          additionalProperties: true
+          type: object
+          title: Ai Provider
+        code_execution:
+          $ref: '#/components/schemas/DependencyHealth'
+        curriculum_topics_count:
+          type: integer
+          title: Curriculum Topics Count
+      type: object
+      required:
+      - status
+      - version
+      - environment
+      - database
+      - ai_provider
+      - code_execution
+      - curriculum_topics_count
+      title: HealthData
+    HistoryEventItem:
+      properties:
+        event_id:
+          type: string
+          title: Event Id
+        event_type:
+          type: string
+          title: Event Type
+        topic_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Topic Id
+        session_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Session Id
+        event_data:
+          additionalProperties: true
+          type: object
+          title: Event Data
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - event_id
+      - event_type
+      - created_at
+      title: HistoryEventItem
+    KnowledgeCheckSchema:
+      properties:
+        check_id:
+          type: string
+          title: Check Id
+        question:
+          type: string
+          title: Question
+        question_type:
+          type: string
+          enum:
+          - mcq
+          - short_answer
+          - trace
+          title: Question Type
+        options:
+          items:
+            type: string
+          type: array
+          title: Options
+        correct_answer:
+          type: string
+          title: Correct Answer
+        explanation:
+          type: string
+          title: Explanation
+      type: object
+      required:
+      - check_id
+      - question
+      - question_type
+      - correct_answer
+      - explanation
+      title: KnowledgeCheckSchema
+    LanguageRuntimeInfo:
+      properties:
+        language:
+          type: string
+          enum:
+          - python
+          - javascript
+          - cpp
+          - java
+          title: Language
+        display_name:
+          type: string
+          title: Display Name
+        runtime_available:
+          type: boolean
+          title: Runtime Available
+        execution_enabled:
+          type: boolean
+          title: Execution Enabled
+        isolation_level:
+          type: string
+          enum:
+          - docker
+          - local_restricted
+          - disabled
+          title: Isolation Level
+        version_hint:
+          type: string
+          title: Version Hint
+          default: ''
+      type: object
+      required:
+      - language
+      - display_name
+      - runtime_available
+      - execution_enabled
+      - isolation_level
+      title: LanguageRuntimeInfo
+    LanguagesResponse:
+      properties:
+        execution_mode:
+          type: string
+          enum:
+          - disabled
+          - docker
+          - local_restricted
+          title: Execution Mode
+        execution_available:
+          type: boolean
+          title: Execution Available
+        languages:
+          items:
+            $ref: '#/components/schemas/LanguageRuntimeInfo'
+          type: array
+          title: Languages
+      type: object
+      required:
+      - execution_mode
+      - execution_available
+      - languages
+      title: LanguagesResponse
+    LearnerLevel:
+      type: string
+      enum:
+      - beginner
+      - intermediate
+      - advanced
+      title: LearnerLevel
+    LearningMode:
+      type: string
+      enum:
+      - teaching
+      - guided
+      - practice
+      - debugging
+      - revision
+      - deep_dive
+      title: LearningMode
+    LearningPathNode:
+      properties:
+        step_order:
+          type: integer
+          title: Step Order
+        topic_id:
+          type: string
+          title: Topic Id
+        title:
+          type: string
+          title: Title
+        category_id:
+          type: string
+          title: Category Id
+        difficulty:
+          type: string
+          enum:
+          - beginner
+          - intermediate
+          - advanced
+          title: Difficulty
+        implementation_status:
+          type: string
+          enum:
+          - full
+          - guided
+          - catalog_only
+          title: Implementation Status
+        is_target:
+          type: boolean
+          title: Is Target
+          default: false
+        relation:
+          type: string
+          enum:
+          - prerequisite
+          - target
+          - next_step
+          title: Relation
+      type: object
+      required:
+      - step_order
+      - topic_id
+      - title
+      - category_id
+      - difficulty
+      - implementation_status
+      - relation
+      title: LearningPathNode
+    LearningPathResponse:
+      properties:
+        target_topic_id:
+          type: string
+          title: Target Topic Id
+        nodes:
+          items:
+            $ref: '#/components/schemas/LearningPathNode'
+          type: array
+          title: Nodes
+      type: object
+      required:
+      - target_topic_id
+      - nodes
+      title: LearningPathResponse
+    LessonDetail:
+      properties:
+        lesson_id:
+          type: string
+          title: Lesson Id
+        topic_id:
+          type: string
+          title: Topic Id
+        title:
+          type: string
+          title: Title
+        summary:
+          type: string
+          title: Summary
+        difficulty:
+          type: string
+          enum:
+          - beginner
+          - intermediate
+          - advanced
+          title: Difficulty
+        estimated_minutes:
+          type: integer
+          title: Estimated Minutes
+        order_index:
+          type: integer
+          title: Order Index
+        implementation_status:
+          type: string
+          enum:
+          - full
+          - guided
+          - catalog_only
+          title: Implementation Status
+        learning_objectives:
+          items:
+            type: string
+          type: array
+          title: Learning Objectives
+        sections:
+          items:
+            $ref: '#/components/schemas/LessonSectionSchema'
+          type: array
+          title: Sections
+        examples:
+          items:
+            $ref: '#/components/schemas/LessonExampleSchema'
+          type: array
+          title: Examples
+        code_blocks:
+          additionalProperties:
+            type: string
+          type: object
+          title: Code Blocks
+        knowledge_checks:
+          items:
+            $ref: '#/components/schemas/KnowledgeCheckSchema'
+          type: array
+          title: Knowledge Checks
+      type: object
+      required:
+      - lesson_id
+      - topic_id
+      - title
+      - summary
+      - difficulty
+      - estimated_minutes
+      - order_index
+      - implementation_status
+      title: LessonDetail
+    LessonExampleSchema:
+      properties:
+        title:
+          type: string
+          title: Title
+        input:
+          additionalProperties: true
+          type: object
+          title: Input
+        walkthrough_steps:
+          items:
+            type: string
+          type: array
+          title: Walkthrough Steps
+        output:
+          type: string
+          title: Output
+        complexity_note:
+          type: string
+          title: Complexity Note
+          default: ''
+      type: object
+      required:
+      - title
+      - output
+      title: LessonExampleSchema
+    LessonProgressResult:
+      properties:
+        session_id:
+          type: string
+          title: Session Id
+        lesson_id:
+          type: string
+          title: Lesson Id
+        topic_id:
+          type: string
+          title: Topic Id
+        status:
+          type: string
+          enum:
+          - started
+          - completed
+          title: Status
+        lessons_started:
+          items:
+            type: string
+          type: array
+          title: Lessons Started
+        lessons_completed:
+          items:
+            type: string
+          type: array
+          title: Lessons Completed
+        topic_progress_status:
+          type: string
+          title: Topic Progress Status
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+      type: object
+      required:
+      - session_id
+      - lesson_id
+      - topic_id
+      - status
+      - topic_progress_status
+      - updated_at
+      title: LessonProgressResult
+    LessonSectionSchema:
+      properties:
+        section_id:
+          type: string
+          title: Section Id
+        kind:
+          type: string
+          enum:
+          - what
+          - why
+          - problem_solved
+          - internals
+          - when_to_use
+          - complexity
+          - common_mistakes
+          - application
+          title: Kind
+        title:
+          type: string
+          title: Title
+        content:
+          type: string
+          title: Content
+        key_takeaways:
+          items:
+            type: string
+          type: array
+          title: Key Takeaways
+      type: object
+      required:
+      - section_id
+      - kind
+      - title
+      - content
+      title: LessonSectionSchema
+    LessonSummary:
+      properties:
+        lesson_id:
+          type: string
+          title: Lesson Id
+        topic_id:
+          type: string
+          title: Topic Id
+        title:
+          type: string
+          title: Title
+        summary:
+          type: string
+          title: Summary
+        difficulty:
+          type: string
+          enum:
+          - beginner
+          - intermediate
+          - advanced
+          title: Difficulty
+        estimated_minutes:
+          type: integer
+          title: Estimated Minutes
+        order_index:
+          type: integer
+          title: Order Index
+        implementation_status:
+          type: string
+          enum:
+          - full
+          - guided
+          - catalog_only
+          title: Implementation Status
+        learning_objectives:
+          items:
+            type: string
+          type: array
+          title: Learning Objectives
+      type: object
+      required:
+      - lesson_id
+      - topic_id
+      - title
+      - summary
+      - difficulty
+      - estimated_minutes
+      - order_index
+      - implementation_status
+      title: LessonSummary
+    LoginRequest:
+      properties:
+        username:
+          type: string
+          maxLength: 255
+          minLength: 1
+          title: Username
+        password:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Password
+      type: object
+      required:
+      - username
+      - password
+      title: LoginRequest
+    MasteryOverviewResponse:
+      properties:
+        user_id:
+          type: string
+          title: User Id
+        mastered_count:
+          type: integer
+          title: Mastered Count
+        proficient_count:
+          type: integer
+          title: Proficient Count
+        in_progress_count:
+          type: integer
+          title: In Progress Count
+        records:
+          items:
+            $ref: '#/components/schemas/MasteryRecordItem'
+          type: array
+          title: Records
+      type: object
+      required:
+      - user_id
+      - mastered_count
+      - proficient_count
+      - in_progress_count
+      title: MasteryOverviewResponse
+    MasteryRecordItem:
+      properties:
+        topic_id:
+          type: string
+          title: Topic Id
+        topic_title:
+          type: string
+          title: Topic Title
+        mastery_level:
+          type: string
+          enum:
+          - not_started
+          - in_progress
+          - practicing
+          - proficient
+          - mastered
+          title: Mastery Level
+        mastery_score:
+          type: number
+          maximum: 1.0
+          minimum: 0.0
+          title: Mastery Score
+        verified_criteria:
+          items:
+            type: string
+          type: array
+          title: Verified Criteria
+        missing_criteria:
+          items:
+            type: string
+          type: array
+          title: Missing Criteria
+        achieved_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Achieved At
+      type: object
+      required:
+      - topic_id
+      - topic_title
+      - mastery_level
+      - mastery_score
+      title: MasteryRecordItem
+    MessagesListResponse:
+      properties:
+        session_id:
+          type: string
+          title: Session Id
+        messages:
+          items:
+            $ref: '#/components/schemas/TutorMessageResponse'
+          type: array
+          title: Messages
+      type: object
+      required:
+      - session_id
+      - messages
+      title: MessagesListResponse
+    MetaInfo:
+      properties:
+        request_id:
+          type: string
+          title: Request Id
+        timestamp:
+          type: string
+          title: Timestamp
+        pagination:
+          anyOf:
+          - $ref: '#/components/schemas/PaginationMeta'
+          - type: 'null'
+      type: object
+      required:
+      - request_id
+      - timestamp
+      title: MetaInfo
+    PaginationMeta:
+      properties:
+        page:
+          type: integer
+          minimum: 1.0
+          title: Page
+        page_size:
+          type: integer
+          maximum: 200.0
+          minimum: 1.0
+          title: Page Size
+        total_items:
+          type: integer
+          minimum: 0.0
+          title: Total Items
+        total_pages:
+          type: integer
+          minimum: 0.0
+          title: Total Pages
+        has_next:
+          type: boolean
+          title: Has Next
+        has_prev:
+          type: boolean
+          title: Has Prev
+      type: object
+      required:
+      - page
+      - page_size
+      - total_items
+      - total_pages
+      - has_next
+      - has_prev
+      title: PaginationMeta
+    PedagogicalIntent:
+      type: string
+      enum:
+      - explain
+      - question
+      - hint
+      - correct
+      - compare
+      - demonstrate
+      - assess
+      - redirect
+      title: PedagogicalIntent
+    ProblemDetail:
+      properties:
+        problem_id:
+          type: string
+          title: Problem Id
+        topic_id:
+          type: string
+          title: Topic Id
+        title:
+          type: string
+          title: Title
+        difficulty:
+          type: string
+          enum:
+          - easy
+          - medium
+          - hard
+          title: Difficulty
+        description:
+          type: string
+          title: Description
+        constraints:
+          items:
+            type: string
+          type: array
+          title: Constraints
+        examples:
+          items:
+            $ref: '#/components/schemas/ProblemExample'
+          type: array
+          title: Examples
+        hints:
+          items:
+            type: string
+          type: array
+          title: Hints
+        starter_code:
+          additionalProperties:
+            type: string
+          type: object
+          title: Starter Code
+        expected_output_format:
+          type: string
+          title: Expected Output Format
+        supported_languages:
+          items:
+            type: string
+          type: array
+          title: Supported Languages
+        function_name:
+          type: string
+          title: Function Name
+        public_test_count:
+          type: integer
+          title: Public Test Count
+        hidden_test_count:
+          type: integer
+          title: Hidden Test Count
+        tags:
+          items:
+            type: string
+          type: array
+          title: Tags
+      type: object
+      required:
+      - problem_id
+      - topic_id
+      - title
+      - difficulty
+      - description
+      - expected_output_format
+      - supported_languages
+      - function_name
+      - public_test_count
+      - hidden_test_count
+      title: ProblemDetail
+    ProblemExample:
+      properties:
+        input:
+          additionalProperties: true
+          type: object
+          title: Input
+        output:
+          title: Output
+        explanation:
+          type: string
+          title: Explanation
+          default: ''
+      type: object
+      required:
+      - input
+      - output
+      title: ProblemExample
+    ProblemSummary:
+      properties:
+        problem_id:
+          type: string
+          title: Problem Id
+        topic_id:
+          type: string
+          title: Topic Id
+        title:
+          type: string
+          title: Title
+        difficulty:
+          type: string
+          enum:
+          - easy
+          - medium
+          - hard
+          title: Difficulty
+        supported_languages:
+          items:
+            type: string
+          type: array
+          title: Supported Languages
+        tags:
+          items:
+            type: string
+          type: array
+          title: Tags
+      type: object
+      required:
+      - problem_id
+      - topic_id
+      - title
+      - difficulty
+      - supported_languages
+      title: ProblemSummary
+    ProgressSummaryResponse:
+      properties:
+        user_id:
+          type: string
+          title: User Id
+        topics_started:
+          type: integer
+          title: Topics Started
+        topics_mastered:
+          type: integer
+          title: Topics Mastered
+        total_sessions:
+          type: integer
+          title: Total Sessions
+        total_problems_solved:
+          type: integer
+          title: Total Problems Solved
+        total_assessments_completed:
+          type: integer
+          title: Total Assessments Completed
+        topics:
+          items:
+            $ref: '#/components/schemas/TopicProgressItem'
+          type: array
+          title: Topics
+      type: object
+      required:
+      - user_id
+      - topics_started
+      - topics_mastered
+      - total_sessions
+      - total_problems_solved
+      - total_assessments_completed
+      title: ProgressSummaryResponse
+    PublicTestCaseResult:
+      properties:
+        case_index:
+          type: integer
+          title: Case Index
+        is_hidden:
+          type: boolean
+          title: Is Hidden
+          default: false
+        passed:
+          type: boolean
+          title: Passed
+        input:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Input
+        expected_output:
+          anyOf:
+          - {}
+          - type: 'null'
+          title: Expected Output
+        actual_output:
+          anyOf:
+          - {}
+          - type: 'null'
+          title: Actual Output
+        error:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Error
+      type: object
+      required:
+      - case_index
+      - passed
+      title: PublicTestCaseResult
+    RecommendationItem:
+      properties:
+        topic_id:
+          type: string
+          title: Topic Id
+        title:
+          type: string
+          title: Title
+        category_id:
+          type: string
+          title: Category Id
+        difficulty:
+          type: string
+          title: Difficulty
+        reason:
+          type: string
+          title: Reason
+        priority:
+          type: integer
+          title: Priority
+        action_type:
+          type: string
+          enum:
+          - start_featured
+          - revise_weak_topic
+          - continue_progress
+          - learn_next_topic
+          title: Action Type
+        prerequisites_satisfied:
+          type: boolean
+          title: Prerequisites Satisfied
+      type: object
+      required:
+      - topic_id
+      - title
+      - category_id
+      - difficulty
+      - reason
+      - priority
+      - action_type
+      - prerequisites_satisfied
+      title: RecommendationItem
+    RegisterRequest:
+      properties:
+        username:
+          type: string
+          maxLength: 64
+          minLength: 3
+          pattern: ^[a-zA-Z0-9_.-]+$
+          title: Username
+        email:
+          anyOf:
+          - type: string
+            maxLength: 255
+          - type: 'null'
+          title: Email
+        password:
+          type: string
+          maxLength: 128
+          minLength: 8
+          title: Password
+        display_name:
+          anyOf:
+          - type: string
+            maxLength: 120
+          - type: 'null'
+          title: Display Name
+        preferred_language:
+          type: string
+          enum:
+          - python
+          - javascript
+          - cpp
+          - java
+          title: Preferred Language
+          default: python
+        learner_level:
+          type: string
+          enum:
+          - beginner
+          - intermediate
+          - advanced
+          title: Learner Level
+          default: beginner
+      type: object
+      required:
+      - username
+      - password
+      title: RegisterRequest
+    SendMessageRequest:
+      properties:
+        content:
+          type: string
+          maxLength: 6000
+          minLength: 1
+          title: Content
+        code:
+          anyOf:
+          - type: string
+            maxLength: 12000
+          - type: 'null'
+          title: Code
+        language:
+          anyOf:
+          - type: string
+            enum:
+            - python
+            - javascript
+            - cpp
+            - java
+          - type: 'null'
+          title: Language
+        mode:
+          anyOf:
+          - $ref: '#/components/schemas/LearningMode'
+          - type: 'null'
+        context:
+          additionalProperties: true
+          type: object
+          title: Context
+        request_id:
+          anyOf:
+          - type: string
+            maxLength: 128
+          - type: 'null'
+          title: Request Id
+      type: object
+      required:
+      - content
+      title: SendMessageRequest
+    SessionResponse:
+      properties:
+        session_id:
+          type: string
+          title: Session Id
+        user_id:
+          type: string
+          title: User Id
+        topic_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Topic Id
+        topic_title:
+          type: string
+          title: Topic Title
+        custom_topic:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Custom Topic
+        custom_question:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Custom Question
+        language:
+          type: string
+          title: Language
+        learner_level:
+          $ref: '#/components/schemas/LearnerLevel'
+        current_lesson_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Current Lesson Id
+        learning_mode:
+          $ref: '#/components/schemas/LearningMode'
+        status:
+          $ref: '#/components/schemas/SessionStatus'
+        turns_used:
+          type: integer
+          title: Turns Used
+        hints_used:
+          type: integer
+          title: Hints Used
+        message_count:
+          type: integer
+          title: Message Count
+        lessons_started:
+          items:
+            type: string
+          type: array
+          title: Lessons Started
+        lessons_completed:
+          items:
+            type: string
+          type: array
+          title: Lessons Completed
+        active_simulation_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Active Simulation Id
+        simulator_state:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Simulator State
+        misconceptions_observed:
+          items:
+            type: string
+          type: array
+          title: Misconceptions Observed
+        progress_snapshot:
+          additionalProperties: true
+          type: object
+          title: Progress Snapshot
+        summary:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Summary
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+        completed_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Completed At
+      type: object
+      required:
+      - session_id
+      - user_id
+      - topic_title
+      - language
+      - learner_level
+      - learning_mode
+      - status
+      - turns_used
+      - hints_used
+      - message_count
+      - created_at
+      - updated_at
+      title: SessionResponse
+    SessionStatus:
+      type: string
+      enum:
+      - active
+      - completed
+      title: SessionStatus
+    SimulationStepFrame:
+      properties:
+        step_index:
+          type: integer
+          minimum: 1.0
+          title: Step Index
+        operation_performed:
+          type: string
+          title: Operation Performed
+        explanation:
+          type: string
+          title: Explanation
+        variables:
+          additionalProperties: true
+          type: object
+          title: Variables
+        data_structure_state:
+          additionalProperties: true
+          type: object
+          title: Data Structure State
+        state:
+          additionalProperties: true
+          type: object
+          title: State
+      type: object
+      required:
+      - step_index
+      - operation_performed
+      - explanation
+      title: SimulationStepFrame
+    SimulationTraceResponse:
+      properties:
+        simulation_id:
+          type: string
+          title: Simulation Id
+        algorithm_id:
+          type: string
+          title: Algorithm Id
+        topic_id:
+          type: string
+          title: Topic Id
+        viz_type:
+          type: string
+          title: Viz Type
+        input:
+          additionalProperties: true
+          type: object
+          title: Input
+        current_step:
+          type: integer
+          minimum: 0.0
+          title: Current Step
+        total_steps:
+          type: integer
+          minimum: 0.0
+          title: Total Steps
+        current_state:
+          additionalProperties: true
+          type: object
+          title: Current State
+        operation_performed:
+          type: string
+          title: Operation Performed
+        variables:
+          additionalProperties: true
+          type: object
+          title: Variables
+        data_structure_state:
+          additionalProperties: true
+          type: object
+          title: Data Structure State
+        explanation:
+          type: string
+          title: Explanation
+        completion_status:
+          type: string
+          enum:
+          - ready
+          - in_progress
+          - completed
+          title: Completion Status
+        is_completed:
+          type: boolean
+          title: Is Completed
+        complexity_metadata:
+          $ref: '#/components/schemas/ComplexityMetadata'
+        steps:
+          items:
+            $ref: '#/components/schemas/SimulationStepFrame'
+          type: array
+          title: Steps
+        is_deterministic:
+          type: boolean
+          title: Is Deterministic
+          default: true
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+      type: object
+      required:
+      - simulation_id
+      - algorithm_id
+      - topic_id
+      - viz_type
+      - input
+      - current_step
+      - total_steps
+      - current_state
+      - operation_performed
+      - explanation
+      - completion_status
+      - is_completed
+      - complexity_metadata
+      - created_at
+      - updated_at
+      title: SimulationTraceResponse
+    StepSimulationRequest:
+      properties:
+        direction:
+          type: string
+          enum:
+          - forward
+          - backward
+          - goto
+          title: Direction
+          default: forward
+        step_index:
+          anyOf:
+          - type: integer
+            minimum: 0.0
+          - type: 'null'
+          title: Step Index
+      type: object
+      title: StepSimulationRequest
+    SubmissionExplainResponse:
+      properties:
+        submission_id:
+          type: string
+          title: Submission Id
+        problem_id:
+          type: string
+          title: Problem Id
+        explanation:
+          type: string
+          title: Explanation
+        detected_issues:
+          items:
+            type: string
+          type: array
+          title: Detected Issues
+        complexity_feedback:
+          type: string
+          title: Complexity Feedback
+          default: ''
+        is_fallback:
+          type: boolean
+          title: Is Fallback
+          default: false
+      type: object
+      required:
+      - submission_id
+      - problem_id
+      - explanation
+      title: SubmissionExplainResponse
+    SubmissionHintResponse:
+      properties:
+        submission_id:
+          type: string
+          title: Submission Id
+        problem_id:
+          type: string
+          title: Problem Id
+        hint:
+          type: string
+          title: Hint
+        focus_area:
+          type: string
+          title: Focus Area
+        is_fallback:
+          type: boolean
+          title: Is Fallback
+          default: false
+      type: object
+      required:
+      - submission_id
+      - problem_id
+      - hint
+      - focus_area
+      title: SubmissionHintResponse
+    SubmissionResponse:
+      properties:
+        submission_id:
+          type: string
+          title: Submission Id
+        problem_id:
+          type: string
+          title: Problem Id
+        user_id:
+          type: string
+          title: User Id
+        session_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Session Id
+        language:
+          type: string
+          title: Language
+        status:
+          type: string
+          enum:
+          - accepted
+          - wrong_answer
+          - runtime_error
+          - compilation_error
+          - time_limit_exceeded
+          - memory_limit_exceeded
+          - evaluation_unavailable
+          title: Status
+        passed_count:
+          type: integer
+          title: Passed Count
+        total_count:
+          type: integer
+          title: Total Count
+        hidden_passed_count:
+          type: integer
+          title: Hidden Passed Count
+        hidden_total_count:
+          type: integer
+          title: Hidden Total Count
+        public_results:
+          items:
+            $ref: '#/components/schemas/PublicTestCaseResult'
+          type: array
+          title: Public Results
+        execution_time_ms:
+          type: integer
+          title: Execution Time Ms
+        stdout:
+          type: string
+          title: Stdout
+          default: ''
+        stderr:
+          type: string
+          title: Stderr
+          default: ''
+        error_message:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Error Message
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - submission_id
+      - problem_id
+      - user_id
+      - language
+      - status
+      - passed_count
+      - total_count
+      - hidden_passed_count
+      - hidden_total_count
+      - execution_time_ms
+      - created_at
+      title: SubmissionResponse
+    SubmitAnswerItem:
+      properties:
+        question_id:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Question Id
+        answer_text:
+          type: string
+          maxLength: 8000
+          title: Answer Text
+          default: ''
+        selected_option:
+          anyOf:
+          - type: string
+            maxLength: 255
+          - type: 'null'
+          title: Selected Option
+        code:
+          anyOf:
+          - type: string
+            maxLength: 12000
+          - type: 'null'
+          title: Code
+      type: object
+      required:
+      - question_id
+      title: SubmitAnswerItem
+    SubmitAnswersRequest:
+      properties:
+        answers:
+          items:
+            $ref: '#/components/schemas/SubmitAnswerItem'
+          type: array
+          maxItems: 20
+          minItems: 1
+          title: Answers
+      type: object
+      required:
+      - answers
+      title: SubmitAnswersRequest
+    SuggestedAction:
+      properties:
+        action_type:
+          type: string
+          enum:
+          - run_simulation
+          - open_lesson
+          - try_practice_problem
+          - request_hint
+          - take_assessment
+          - switch_mode
+          - retry_step
+          title: Action Type
+        label:
+          type: string
+          title: Label
+        target_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Target Id
+        payload:
+          additionalProperties: true
+          type: object
+          title: Payload
+      type: object
+      required:
+      - action_type
+      - label
+      title: SuggestedAction
+    TopicCapabilities:
+      properties:
+        lesson:
+          type: boolean
+          title: Lesson
+          default: false
+        simulator:
+          type: boolean
+          title: Simulator
+          default: false
+        visualization:
+          type: boolean
+          title: Visualization
+          default: false
+        practice_problems:
+          type: boolean
+          title: Practice Problems
+          default: false
+        assessment:
+          type: boolean
+          title: Assessment
+          default: false
+        tutor:
+          type: boolean
+          title: Tutor
+          default: true
+        deterministic_verification:
+          type: boolean
+          title: Deterministic Verification
+          default: false
+      type: object
+      title: TopicCapabilities
+    TopicDetail:
+      properties:
+        topic_id:
+          type: string
+          title: Topic Id
+        category_id:
+          type: string
+          title: Category Id
+        category_name:
+          type: string
+          title: Category Name
+        title:
+          type: string
+          title: Title
+        slug:
+          type: string
+          title: Slug
+        summary:
+          type: string
+          title: Summary
+        difficulty:
+          type: string
+          enum:
+          - beginner
+          - intermediate
+          - advanced
+          title: Difficulty
+        implementation_status:
+          type: string
+          enum:
+          - full
+          - guided
+          - catalog_only
+          title: Implementation Status
+        is_featured:
+          type: boolean
+          title: Is Featured
+        featured_rank:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Featured Rank
+        capabilities:
+          $ref: '#/components/schemas/TopicCapabilities'
+        complexity_time:
+          type: string
+          title: Complexity Time
+        complexity_space:
+          type: string
+          title: Complexity Space
+        estimated_minutes:
+          type: integer
+          title: Estimated Minutes
+        tags:
+          items:
+            type: string
+          type: array
+          title: Tags
+        prerequisite_ids:
+          items:
+            type: string
+          type: array
+          title: Prerequisite Ids
+        learning_objectives:
+          items:
+            type: string
+          type: array
+          title: Learning Objectives
+        lesson_count:
+          type: integer
+          title: Lesson Count
+          default: 0
+        problem_count:
+          type: integer
+          title: Problem Count
+          default: 0
+        prerequisites:
+          items:
+            $ref: '#/components/schemas/TopicPrerequisiteItem'
+          type: array
+          title: Prerequisites
+        recommended_next_topic_ids:
+          items:
+            type: string
+          type: array
+          title: Recommended Next Topic Ids
+      type: object
+      required:
+      - topic_id
+      - category_id
+      - category_name
+      - title
+      - slug
+      - summary
+      - difficulty
+      - implementation_status
+      - is_featured
+      - capabilities
+      - complexity_time
+      - complexity_space
+      - estimated_minutes
+      title: TopicDetail
+    TopicPrerequisiteItem:
+      properties:
+        topic_id:
+          type: string
+          title: Topic Id
+        title:
+          type: string
+          title: Title
+        category_id:
+          type: string
+          title: Category Id
+        difficulty:
+          type: string
+          enum:
+          - beginner
+          - intermediate
+          - advanced
+          title: Difficulty
+        implementation_status:
+          type: string
+          enum:
+          - full
+          - guided
+          - catalog_only
+          title: Implementation Status
+        strength:
+          type: string
+          enum:
+          - required
+          - recommended
+          title: Strength
+          default: required
+      type: object
+      required:
+      - topic_id
+      - title
+      - category_id
+      - difficulty
+      - implementation_status
+      title: TopicPrerequisiteItem
+    TopicProgressItem:
+      properties:
+        topic_id:
+          type: string
+          title: Topic Id
+        topic_title:
+          type: string
+          title: Topic Title
+        category_id:
+          type: string
+          title: Category Id
+        status:
+          type: string
+          enum:
+          - not_started
+          - in_progress
+          - practicing
+          - proficient
+          - mastered
+          title: Status
+        lessons_started_count:
+          type: integer
+          title: Lessons Started Count
+        lessons_completed_count:
+          type: integer
+          title: Lessons Completed Count
+        sessions_count:
+          type: integer
+          title: Sessions Count
+        messages_count:
+          type: integer
+          title: Messages Count
+        simulations_count:
+          type: integer
+          title: Simulations Count
+        problems_attempted:
+          type: integer
+          title: Problems Attempted
+        problems_solved:
+          type: integer
+          title: Problems Solved
+        assessments_completed:
+          type: integer
+          title: Assessments Completed
+        average_assessment_score:
+          type: number
+          title: Average Assessment Score
+        best_assessment_score:
+          type: number
+          title: Best Assessment Score
+        hints_requested:
+          type: integer
+          title: Hints Requested
+        misconception_counts:
+          additionalProperties:
+            type: integer
+          type: object
+          title: Misconception Counts
+        needs_revision:
+          type: boolean
+          title: Needs Revision
+        last_activity_at:
+          type: string
+          format: date-time
+          title: Last Activity At
+      type: object
+      required:
+      - topic_id
+      - topic_title
+      - category_id
+      - status
+      - lessons_started_count
+      - lessons_completed_count
+      - sessions_count
+      - messages_count
+      - simulations_count
+      - problems_attempted
+      - problems_solved
+      - assessments_completed
+      - average_assessment_score
+      - best_assessment_score
+      - hints_requested
+      - needs_revision
+      - last_activity_at
+      title: TopicProgressItem
+    TopicSummary:
+      properties:
+        topic_id:
+          type: string
+          title: Topic Id
+        category_id:
+          type: string
+          title: Category Id
+        category_name:
+          type: string
+          title: Category Name
+        title:
+          type: string
+          title: Title
+        slug:
+          type: string
+          title: Slug
+        summary:
+          type: string
+          title: Summary
+        difficulty:
+          type: string
+          enum:
+          - beginner
+          - intermediate
+          - advanced
+          title: Difficulty
+        implementation_status:
+          type: string
+          enum:
+          - full
+          - guided
+          - catalog_only
+          title: Implementation Status
+        is_featured:
+          type: boolean
+          title: Is Featured
+        featured_rank:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Featured Rank
+        capabilities:
+          $ref: '#/components/schemas/TopicCapabilities'
+        complexity_time:
+          type: string
+          title: Complexity Time
+        complexity_space:
+          type: string
+          title: Complexity Space
+        estimated_minutes:
+          type: integer
+          title: Estimated Minutes
+        tags:
+          items:
+            type: string
+          type: array
+          title: Tags
+        prerequisite_ids:
+          items:
+            type: string
+          type: array
+          title: Prerequisite Ids
+        learning_objectives:
+          items:
+            type: string
+          type: array
+          title: Learning Objectives
+        lesson_count:
+          type: integer
+          title: Lesson Count
+          default: 0
+        problem_count:
+          type: integer
+          title: Problem Count
+          default: 0
+      type: object
+      required:
+      - topic_id
+      - category_id
+      - category_name
+      - title
+      - slug
+      - summary
+      - difficulty
+      - implementation_status
+      - is_featured
+      - capabilities
+      - complexity_time
+      - complexity_space
+      - estimated_minutes
+      title: TopicSummary
+    TopicVisualizationResponse:
+      properties:
+        topic_id:
+          type: string
+          title: Topic Id
+        supported:
+          type: boolean
+          title: Supported
+        algorithm_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Algorithm Id
+        viz_type:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Viz Type
+        default_input:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Default Input
+        input_schema_description:
+          type: string
+          title: Input Schema Description
+          default: ''
+        sample_trace:
+          anyOf:
+          - $ref: '#/components/schemas/SimulationTraceResponse'
+          - type: 'null'
+        message:
+          type: string
+          title: Message
+          default: ''
+      type: object
+      required:
+      - topic_id
+      - supported
+      title: TopicVisualizationResponse
+    TutorMessageResponse:
+      properties:
+        message_id:
+          type: string
+          title: Message Id
+        session_id:
+          type: string
+          title: Session Id
+        role:
+          type: string
+          enum:
+          - learner
+          - tutor
+          - system
+          title: Role
+        content:
+          type: string
+          title: Content
+        mode:
+          $ref: '#/components/schemas/LearningMode'
+        pedagogical_intent:
+          $ref: '#/components/schemas/PedagogicalIntent'
+        code_snippet:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Code Snippet
+        language:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Language
+        identified_concepts:
+          items:
+            type: string
+          type: array
+          title: Identified Concepts
+        misconceptions:
+          items:
+            $ref: '#/components/schemas/DetectedMisconception'
+          type: array
+          title: Misconceptions
+        suggested_actions:
+          items:
+            $ref: '#/components/schemas/SuggestedAction'
+          type: array
+          title: Suggested Actions
+        references:
+          $ref: '#/components/schemas/TutorReferences'
+        is_fallback:
+          type: boolean
+          title: Is Fallback
+          default: false
+        fallback_notice:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Fallback Notice
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - message_id
+      - session_id
+      - role
+      - content
+      - mode
+      - pedagogical_intent
+      - created_at
+      title: TutorMessageResponse
+    TutorReferences:
+      properties:
+        topic_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Topic Id
+        lesson_ids:
+          items:
+            type: string
+          type: array
+          title: Lesson Ids
+        problem_ids:
+          items:
+            type: string
+          type: array
+          title: Problem Ids
+        simulation_algorithm_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Simulation Algorithm Id
+      type: object
+      title: TutorReferences
+    UpdateSessionV1Request:
+      properties:
+        language:
+          anyOf:
+          - type: string
+            enum:
+            - python
+            - javascript
+            - cpp
+            - java
+          - type: 'null'
+          title: Language
+        learner_level:
+          anyOf:
+          - $ref: '#/components/schemas/LearnerLevel'
+          - type: 'null'
+        learning_mode:
+          anyOf:
+          - $ref: '#/components/schemas/LearningMode'
+          - type: 'null'
+        current_lesson_id:
+          anyOf:
+          - type: string
+            maxLength: 96
+          - type: 'null'
+          title: Current Lesson Id
+      type: object
+      title: UpdateSessionV1Request
+    UserProfile:
+      properties:
+        user_id:
+          type: string
+          title: User Id
+        username:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Username
+        email:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Email
+        display_name:
+          type: string
+          title: Display Name
+        is_guest:
+          type: boolean
+          title: Is Guest
+        preferred_language:
+          type: string
+          title: Preferred Language
+        learner_level:
+          type: string
+          title: Learner Level
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - user_id
+      - display_name
+      - is_guest
+      - preferred_language
+      - learner_level
+      - created_at
+      title: UserProfile
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
+    WeakTopicItem:
+      properties:
+        topic_id:
+          type: string
+          title: Topic Id
+        title:
+          type: string
+          title: Title
+        category_id:
+          type: string
+          title: Category Id
+        average_assessment_score:
+          type: number
+          title: Average Assessment Score
+        problems_attempted:
+          type: integer
+          title: Problems Attempted
+        problems_solved:
+          type: integer
+          title: Problems Solved
+        misconception_counts:
+          additionalProperties:
+            type: integer
+          type: object
+          title: Misconception Counts
+        reason:
+          type: string
+          title: Reason
+      type: object
+      required:
+      - topic_id
+      - title
+      - category_id
+      - average_assessment_score
+      - problems_attempted
+      - problems_solved
+      - reason
+      title: WeakTopicItem
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: OpaqueToken
+      description: Obtain a token via POST /api/v1/auth/guest, /register, or /login.

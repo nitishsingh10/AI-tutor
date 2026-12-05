@@ -24,8 +24,6 @@ logger = logging.getLogger(__name__)
 
 _PERCENTAGE_RE = re.compile(r"\b\d{1,3}\s*%")
 _BINARY_SEARCH_LEAKED_ANSWER_PATTERNS = [
-    re.compile(r"\bmid\s*(?:=|is)\s*6\b", re.IGNORECASE),
-    re.compile(r"\barray\[6\]\s*(?:=|is)\s*38\b", re.IGNORECASE),
     re.compile(r"\bfound\s+at\s+index\s+5\b", re.IGNORECASE),
     re.compile(r"\b3\s+middle\s+elements\s+inspected\b", re.IGNORECASE),
 ]
@@ -128,11 +126,17 @@ class TutorEngine:
                 "STRICT RULE: Do NOT include any clue, hint, or answer. Set contains_clue=false."
             ),
             TutorAction.GIVE_HINT: (
-                f"ACTION: Provide Hint {decision.hint_number} of 2.\n"
-                f"Hint {decision.hint_number} Goal: "
+                f"ACTION: Act as a programming course instructor teaching Lesson Step {decision.hint_number} of 2.\n"
+                f"Teaching Goal: "
                 + (hint1_goal if decision.hint_number == 1 else hint2_goal)
-                + "\nSTRICT RULE: Adapt specifically to the learner's detected gap/misconception. "
-                "Do NOT repeat an earlier hint and do NOT reveal the final answer. Set contains_clue=true."
+                + (
+                    f"\nReference Course Step:\n{card.course_steps[decision.hint_number - 1]}\n"
+                    if decision.hint_number and len(card.course_steps) >= decision.hint_number
+                    else ""
+                )
+                + "\nSTRICT RULE: If the student said they don't know or made a mistake, DO NOT be vague—explicitly teach "
+                "this step with clear intuition and the exact numbers for this step, then ask them to try the next step. "
+                "Do NOT reveal the final solution/answer yet. Set contains_clue=true."
             ),
             TutorAction.COMPLETE_SUMMARY: (
                 "ACTION: Confirm the learner's correct understanding and produce the final summary.\n"
@@ -312,27 +316,21 @@ class TutorEngine:
         hint_number: int,
         card: ConceptCard,
     ) -> str:
-        if card.module_id == "binary_search":
-            if hint_number == 1:
-                if any(m.code == "linear_scan" for m in assessment.misconceptions):
-                    return (
-                        "Instead of checking elements one by one from the start, Binary Search jumps to the middle. "
-                        "Starting with low = 0 and high = 8, what is the first middle index using floor((low + high) / 2), "
-                        "and how does the element there compare with 31?"
-                    )
-                return (
-                    "Start by setting low = 0 and high = 8. Calculate the first middle index with "
-                    "mid = floor((low + high) / 2), look up array[mid], and compare it with target 31."
+        idx = min(max(0, hint_number - 1), max(0, len(card.course_steps) - 1))
+        if card.course_steps:
+            prefix = ""
+            if card.module_id == "binary_search" and hint_number == 1 and any(
+                m.code == "linear_scan" for m in assessment.misconceptions
+            ):
+                prefix = (
+                    "Good instinct to start scanning, though checking elements one by one is Linear Search O(n). "
+                    "In Binary Search, we leverage the sorted order to jump straight to the middle.\n\n"
                 )
-            return (
-                "Good start on the first middle element! Now use that comparison to update either low or high "
-                "(low = mid + 1 if target is greater, or high = mid - 1 if target is smaller), then trace each "
-                "remaining middle calculation and count how many middle elements are inspected."
-            )
+            return prefix + card.course_steps[idx]
 
-        idx = min(max(0, hint_number - 1), max(0, len(card.hint_templates) - 1))
+        t_idx = min(max(0, hint_number - 1), max(0, len(card.hint_templates) - 1))
         if card.hint_templates:
-            return card.hint_templates[idx].guidance
+            return card.hint_templates[t_idx].guidance
         return "Focus on tracing the next state transition step by step without skipping intermediate updates."
 
     def _default_label_explanation(

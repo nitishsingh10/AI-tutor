@@ -51,6 +51,9 @@ class ModuleRegistry:
                 "category": card.category,
                 "difficulty": card.difficulty,
                 "viz_type": card.viz_type,
+                "complexity": card.complexity,
+                "preview_snippet": card.preview_snippet,
+                "learning_objective": card.learning_objective,
             })
         return items
 

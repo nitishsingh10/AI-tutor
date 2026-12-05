@@ -1,0 +1,13 @@
+# Isolated runtime image for CODE_EXECUTION_MODE=docker
+# Build: docker build -f backend/Dockerfile.sandbox -t ai-tutor-sandbox:latest backend
+FROM python:3.13-slim
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    g++ \
+    nodejs \
+    default-jdk-headless \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --create-home --shell /bin/false sandbox
+
+USER sandbox
+WORKDIR /workspace

@@ -103,3 +103,34 @@ def test_custom_dsa_question_works_end_to_end():
     assert t2["action"] == TutorAction.COMPLETE_SUMMARY.value
     assert t2["understanding_level"] == UnderstandingLevel.DEVELOPING.value
     assert t2["visualization"]["mode"] == "full_solution_trace"
+
+
+def test_i_dont_know_triggers_step_by_step_course_teaching():
+    from app.providers.base import ProviderTimeoutError
+
+    client = TestClient(
+        create_app(provider=ScriptedMockProvider(error_to_raise=ProviderTimeoutError("offline", retryable=False)))
+    )
+    sid = client.post("/api/sessions", json={"module_id": "binary_search"}).json()["session_id"]
+
+    # Turn 1: Student says "I don't know" -> Tutor explicitly teaches Step 1!
+    t1 = client.post(f"/api/sessions/{sid}/interact", json={"message": "I don't know"}).json()
+    assert t1["action"] == TutorAction.GIVE_HINT.value
+    assert t1["hint_number"] == 1
+    assert "Lesson Step 1" in t1["tutor_message"]
+    assert "mid = floor((0 + 8) / 2) = 4" in t1["tutor_message"]
+
+    # Turn 2: Student still doesn't know -> Tutor explicitly teaches Step 2!
+    t2 = client.post(f"/api/sessions/{sid}/interact", json={"message": "I still don't know"}).json()
+    assert t2["action"] == TutorAction.GIVE_HINT.value
+    assert t2["hint_number"] == 2
+    assert "Lesson Step 2" in t2["tutor_message"]
+    assert "mid = floor((5 + 8) / 2) = 6" in t2["tutor_message"]
+
+    # Turn 3: Student asks again -> Complete solution revealed + summary
+    t3 = client.post(f"/api/sessions/{sid}/interact", json={"message": "teach me the rest"}).json()
+    assert t3["action"] == TutorAction.REVEAL_SOLUTION.value
+    assert t3["run_status"] == "completed"
+    assert t3["understanding_level"] == UnderstandingLevel.GETTING_STARTED.value
+    assert t3["worked_solution"] is not None
+

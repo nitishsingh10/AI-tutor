@@ -1,0 +1,85 @@
+{
+  "success": true,
+  "data": {
+    "topic_id": "binary_search",
+    "category_id": "searching",
+    "category_name": "Searching",
+    "title": "Binary Search",
+    "slug": "binary_search",
+    "summary": "Halve the search interval in a sorted collection on every comparison to locate targets in O(log n) time.",
+    "difficulty": "beginner",
+    "implementation_status": "full",
+    "is_featured": true,
+    "featured_rank": 1,
+    "capabilities": {
+      "lesson": true,
+      "simulator": true,
+      "visualization": true,
+      "practice_problems": true,
+      "assessment": true,
+      "tutor": true,
+      "deterministic_verification": true
+    },
+    "complexity_time": "O(log n)",
+    "complexity_space": "O(1) iterative",
+    "estimated_minutes": 30,
+    "tags": [
+      "binary-search",
+      "divide-and-conquer",
+      "sorted",
+      "featured"
+    ],
+    "prerequisite_ids": [
+      "arrays",
+      "linear_search",
+      "math_foundations_dsa"
+    ],
+    "learning_objectives": [
+      "Explain why Binary Search requires a monotonic/sorted invariant to safely discard half the range.",
+      "Compute mid = low + (high - low) // 2 accurately using zero-based indices.",
+      "Update low = mid + 1 and high = mid - 1 without off-by-one bugs or infinite loops.",
+      "Trace termination when target is found or when low > high."
+    ],
+    "lesson_count": 1,
+    "problem_count": 3,
+    "prerequisites": [
+      {
+        "topic_id": "arrays",
+        "title": "Arrays",
+        "category_id": "arrays_strings",
+        "difficulty": "beginner",
+        "implementation_status": "guided",
+        "strength": "required"
+      },
+      {
+        "topic_id": "linear_search",
+        "title": "Linear Search",
+        "category_id": "searching",
+        "difficulty": "beginner",
+        "implementation_status": "full",
+        "strength": "required"
+      },
+      {
+        "topic_id": "math_foundations_dsa",
+        "title": "Mathematical Foundations for DSA",
+        "category_id": "foundations",
+        "difficulty": "beginner",
+        "implementation_status": "catalog_only",
+        "strength": "required"
+      }
+    ],
+    "recommended_next_topic_ids": [
+      "lower_upper_bound",
+      "binary_search_on_answer",
+      "search_rotated_sorted_array",
+      "search_2d_matrix",
+      "ternary_search",
+      "binary_search_trees"
+    ]
+  },
+  "meta": {
+    "request_id": "req_9b5d5bb27b19",
+    "timestamp": "2026-12-05T07:57:18Z",
+    "pagination": null
+  }
+}

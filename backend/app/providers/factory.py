@@ -6,10 +6,13 @@ from app.config import Settings
 from app.providers.base import AIProvider
 from app.providers.gemini import GeminiProvider
 from app.providers.mistral import MistralProvider, OpenAICompatChatProvider
+from app.providers.mock import MockTutorProvider
 
 
 def create_provider(settings: Settings) -> AIProvider:
     """Create the configured runtime AI provider from server settings."""
+    if settings.ai_provider == "mock":
+        return MockTutorProvider()
     if settings.ai_provider == "mistral":
         return MistralProvider(
             api_key=settings.mistral_api_key,
